@@ -3,7 +3,7 @@ import { hand } from '../art.ts';
 import type { Lesson } from '../lessons.ts';
 import type { PotLevel } from '../games/pot.ts';
 import { Art, Sheet } from './bits.tsx';
-import { Baskets, Board } from './Board.tsx';
+import { Baskets, Board, edge as edgeOf } from './Board.tsx';
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -22,7 +22,7 @@ function Demo({ t }: { t: Lesson }) {
   const [at, set] = useState(still() ? t.frames.length - 1 : 0), f = t.frames[at], { n } = t.p;
   useEffect(() => { if (still()) return; const w = setTimeout(() => set((at + 1) % t.frames.length), f.ms ?? 1400); return () => clearTimeout(w); }, [at]);
   // where the finger is, in squares from the corner of the board
-  const edge = t.game === 'pot' ? .5 : t.game === 'wv' ? .4 : 0, x = f.finger, l = x !== undefined && x < 0 ? -1 - x : -1;
+  const edge = edgeOf(t.game, t.p), x = f.finger, l = x !== undefined && x < 0 ? -1 - x : -1;
   const [col, row] = x === undefined ? [n * .75, n + .3] : l >= n ? [edge + l - n + .5, edge / 2] : l >= 0 ? [edge / 2, edge + l + .5] : [edge + x % n + .5, edge + (x / n | 0) + .5];
   return <div class={'demo ' + t.game} aria-hidden="true">
     <div class="mini"><Board id={t.game} p={t.p} b={f.b} focus={f.focus} line={f.line} demo />

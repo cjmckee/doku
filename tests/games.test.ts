@@ -33,7 +33,7 @@ test('Potluck: a hint is about the line it names', () => {
 test('Beeline: the bees in a hint are enough by themselves', () => {
   for (const l of LEVELS.slice(0, 20)) {
     const p = bee.gen(l), b = bee.blank(p), h = bee.hint(p, b)!;
-    const s = bee.solve(p.n, p.k, p.clues.filter(q => h.clues.includes(q.p)), [], p.clues)!;
+    const s = bee.solve(p, p.clues.filter(q => h.clues.includes(q.p)), [], p.clues)!;
     expect(s.cand[h.move.v]).toEqual([h.move.x]);
   }
 });

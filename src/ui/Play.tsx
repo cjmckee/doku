@@ -14,7 +14,7 @@ import { Baskets, Board } from './Board.tsx';
 import { Lessons } from './Lesson.tsx';
 
 const GOAL: Record<GameId, string> = { bee: 'Plant one flower of each color. Tap a bee to hear what it knows.', pot: 'Fill every row and column with its own basket of fruit.', wv: 'Tap a square to change the ribbon on top. Match every number.' };
-const ALMOST: Record<GameId, string> = { bee: "Some bees aren't happy yet. Tap one to hear why.", pot: "The lines marked ! don't match a basket.", wv: "The red numbers don't match their patch." };
+const ALMOST: Record<GameId, string> = { bee: "Some bees aren't happy yet. Tap one to hear why.", pot: "The lines marked ! don't match a basket.", wv: "What's marked in red doesn't work yet." };
 const CHEERS = ['Lovely!', 'Nicely done!', "That's it!", 'Beautiful!'];
 
 /** One game being played. It changes in place and the page is drawn again after every move. */
@@ -46,7 +46,7 @@ export function Play({ id }: { id: GameId }) {
   };
   /** After a move: says what changed, and ends the level when it's solved. */
   const settle = (before: number[], sound: Parameters<typeof feel>[0]) => {
-    s.hint = null; s.say = '';
+    s.hint = null; s.say = ''; if (id === 'wv') s.line = -1;
     if (R.solved(s.p, s.b)) {
       s.won = true; s.focus = s.line = -1; finish(g, s.l, !s.hinted); keep(); feel('win'); draw();
       timer.current = window.setTimeout(() => { s.sheet = true; draw(); }, 1300); return;
@@ -55,18 +55,21 @@ export function Play({ id }: { id: GameId }) {
     if (id === 'pot') { const a = pot.lineState(s.p as pot.PotLevel, before), z = pot.lineState(s.p as pot.PotLevel, s.b); if (z.some((v, i) => v > 0 && a[i] <= 0)) sound = 'line'; }
     if (id === 'wv' && s.last >= 0) {
       const p = s.p as wv.WvLevel, area = wv.patch(p, s.b, s.last), q = p.clues.find(c => area.includes(c.p));
-      if (q) s.say = area.length === q.v ? `This patch has all ${q.v} of its squares.`.replace('all 1 of its squares', 'its 1 square') : area.length > q.v ? `This patch has ${area.length} squares, but it should have ${q.v}.` : `This patch has ${area.length} of its ${q.v} squares.`;
+      if (q?.more) s.say = area.length < q.v ? `This patch has ${area.length} squares, and it needs ${q.v} or more.`.replace('1 squares', '1 square') : `This patch has ${area.length} squares. That's enough for the ${q.v}+.`;
+      else if (q) s.say = area.length === q.v ? `This patch has all ${q.v} of its squares.`.replace('all 1 of its squares', 'its 1 square') : area.length > q.v ? `This patch has ${area.length} squares, but it should have ${q.v}.` : `This patch has ${area.length} of its ${q.v} squares.`;
     }
     if (R.full(s.p, s.b)) s.say = ALMOST[id];
+    if (id === 'pot' && pot.quarrels(s.p as pot.PotLevel, s.b).length) s.say = 'Twin squares need the same fruit.';
     feel(sad ? 'wrong' : sound); store(); draw();
   };
-  const unhappy = (b: number[]) => id === 'bee' ? (s.p as bee.BeeLevel).clues.filter(q => bee.mood(s.p as bee.BeeLevel, b, q) < 0).length : id === 'pot' ? pot.lineState(s.p as pot.PotLevel, b).filter(v => v < 0).length : (s.p as wv.WvLevel).clues.filter(q => wv.mood(s.p as wv.WvLevel, b, q) < 0).length;
+  const unhappy = (b: number[]) => id === 'bee' ? (s.p as bee.BeeLevel).clues.filter(q => bee.mood(s.p as bee.BeeLevel, b, q) < 0).length : id === 'pot' ? pot.lineState(s.p as pot.PotLevel, b).filter(v => v < 0).length + pot.quarrels(s.p as pot.PotLevel, b).length : wv.unhappy(s.p as wv.WvLevel, b);
 
   // ---- what a tap on a square does
   const tap = (x: number) => {
     if (s.won) return; const before = [...s.b];
     if (id === 'bee') {
       const p = s.p as bee.BeeLevel, q = bee.beeAt(p, x), v = s.b[x];
+      if (bee.hedge(p, x)) { s.hint = null; s.say = 'A hedge. Nothing grows here, and bees fly around it.'; feel('look'); return draw(); }
       if (q) { s.focus = s.focus === x ? -1 : x; s.hint = null; s.say = s.focus < 0 ? '' : bee.says(q); feel('look'); return draw(); }
       // tapping another flower picks its color, so the next tap moves it
       if (v >= 0 && v !== bee.CROSS && v !== s.tool && s.tool !== bee.CROSS) { s.tool = v; s.hint = null; s.say = `Tap a square to move ${bee.COLORS[v]}, or tap it again to remove it.`; feel('look'); return draw(); }
@@ -76,10 +79,11 @@ export function Play({ id }: { id: GameId }) {
       return settle(before, s.tool === bee.CROSS ? 'tick' : 'plant');
     }
     if (id === 'pot') {
-      if ((s.p as pot.PotLevel).given[x] >= 0) { s.say = 'This one comes with the puzzle, so it stays.'; feel('look'); return draw(); }
+      if (pot.fixed(s.p as pot.PotLevel, x)) { s.say = 'This one comes with the puzzle, so it stays.'; feel('look'); return draw(); }
       const v = s.b[x] === s.tool ? -1 : s.tool; if (v === s.b[x]) return;
       mark(); put(x, v); return settle(before, v < 0 ? 'lift' : 'plant');
     }
+    if (wv.hole(s.p as wv.WvLevel, x)) { s.say = "A hole. There's nothing to choose, and patches stop here."; feel('look'); return draw(); }
     if (wv.same(s.p as wv.WvLevel, x)) { s.say = 'Both ribbons are the same color here, so this one is settled.'; feel('look'); return draw(); }
     mark(); put(x, (s.b[x] + 1) % 3); settle(before, 'flip');
   };
@@ -94,7 +98,8 @@ export function Play({ id }: { id: GameId }) {
 
   // ---- fingers: tap, swipe across squares, or drag a piece onto one
   const cellAt = (e: PointerEvent) => { const c = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.stage [data-x]') as HTMLElement | null; return c ? +c.dataset.x! : -1; };
-  const isBee = (x: number) => id === 'bee' && !!bee.beeAt(s.p as bee.BeeLevel, x);
+  /** A bee or a hedge: nothing can go there. */
+  const isBee = (x: number) => id === 'bee' && (!!bee.beeAt(s.p as bee.BeeLevel, x) || bee.hedge(s.p as bee.BeeLevel, x));
   const down = (e: PointerEvent) => {
     if (e.button || !e.isPrimary || s.won) return;
     const t = (e.target as Element).closest<HTMLElement>('[data-x],[data-t]'); if (!t) return;
@@ -102,7 +107,7 @@ export function Play({ id }: { id: GameId }) {
     t.releasePointerCapture?.(e.pointerId);
     const d: Drag = { from: 'board', x: -1, v: -1, sx: e.clientX, sy: e.clientY, moved: false, kept: false };
     if (t.dataset.t) { s.tool = +t.dataset.t; d.from = 'tray'; d.v = s.tool; feel('look'); draw(); }
-    else { d.x = +t.dataset.x!; d.v = s.b[d.x]; if (id === 'pot') { tap(d.x); d.v = s.b[d.x]; d.moved = true; if ((s.p as pot.PotLevel).given[d.x] >= 0) return; } }
+    else { d.x = +t.dataset.x!; d.v = s.b[d.x]; if (id === 'pot') { tap(d.x); d.v = s.b[d.x]; d.moved = true; if (pot.fixed(s.p as pot.PotLevel, d.x)) return; } }
     drag.current = d;
   };
   useEffect(() => {
@@ -121,8 +126,8 @@ export function Play({ id }: { id: GameId }) {
       const x = cellAt(e); if (x < 0 || x === d.x) return;
       const paint = (y: number) => {
         if (id === 'bee') { const to = d.v === bee.CROSS ? bee.EMPTY : bee.CROSS; if (!isBee(y) && (s.b[y] === bee.CROSS || s.b[y] === bee.EMPTY) && s.b[y] !== to) change(d, y, to); }
-        else if (id === 'pot') { const p = s.p as pot.PotLevel; if (p.given[y] < 0 && (d.v < 0 ? s.b[y] >= 0 : s.b[y] < 0)) change(d, y, d.v); }
-        else { const to = d.along === 'row' ? wv.ROW : wv.COL; if (!wv.same(s.p as wv.WvLevel, y) && s.b[y] !== to) change(d, y, to); }
+        else if (id === 'pot') { const p = s.p as pot.PotLevel; if (!pot.fixed(p, y) && (d.v < 0 ? s.b[y] >= 0 : s.b[y] < 0)) change(d, y, d.v); }
+        else { const to = d.along === 'row' ? wv.ROW : wv.COL; if (!wv.fixed(s.p as wv.WvLevel, y) && s.b[y] !== to) change(d, y, to); }
       };
       if (id === 'wv') {
         const n = s.p.n, row = (x / n | 0) === (d.x / n | 0), col = x % n === d.x % n;
@@ -139,7 +144,7 @@ export function Play({ id }: { id: GameId }) {
       const x = cellAt(e), before = [...s.b];
       // a flower dragged off the board goes back to the tray
       if (x < 0) { if (d.from === 'board' && !(e.target as Element).closest?.('.board')) { mark(); put(d.x, bee.EMPTY); settle(before, 'lift'); } return; }
-      if (s.b[x] === d.v || isBee(x) || id === 'pot' && (s.p as pot.PotLevel).given[x] >= 0) return;
+      if (s.b[x] === d.v || isBee(x) || id === 'pot' && pot.fixed(s.p as pot.PotLevel, x)) return;
       mark(); put(x, d.v); if (id === 'bee') next(s.p as bee.BeeLevel); settle(before, 'plant');
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -153,7 +158,7 @@ export function Play({ id }: { id: GameId }) {
   };
 
   // ---- the buttons
-  const undo = () => { const b = s.undo.pop(); if (!b) return; s.b = b; s.hint = null; s.say = ''; s.last = -1; feel('lift'); store(); draw(); };
+  const undo = () => { const b = s.undo.pop(); if (!b) return; s.b = b; if (id === 'wv') s.line = -1; s.hint = null; s.say = ''; s.last = -1; feel('lift'); store(); draw(); };
   const again = () => { if (s.b.join() === R.blank(s.p).join()) return; mark(); s.b = R.blank(s.p); s.hint = null; s.say = 'Cleared. Undo brings it back.'; s.focus = s.line = s.last = -1; feel('lift'); store(); draw(); };
   const hint = () => {
     if (!s.hint) { s.hint = R.hint(s.p, s.b); if (!s.hint) return; s.say = s.hint.text; s.focus = -1; s.line = s.hint.line ?? -1; s.last = -1; if (!s.hint.wrong) s.hinted = true; feel('look'); store(); return draw(); }
@@ -183,8 +188,8 @@ export function Play({ id }: { id: GameId }) {
 }
 
 function Win({ id, l, clean, next }: { id: GameId; l: number; clean: boolean; next: () => void }) {
-  const pic = id === 'bee' ? art.flower(l % 5) : id === 'pot' ? art.fruit(l % 5) : art.crossing(l % 4, (l + 1) % 4, 1, undefined, 0);
-  return <Sheet label={`Level ${l} solved`} class="win"><Art class="trophy" s={art.svg(pic)} /><h2>Level {l} solved</h2><p>{clean ? 'And without a single hint.' : 'Try the next one without a hint.'}</p>
+  const pic = id === 'bee' ? art.flower(l % (l < 48 ? 5 : 6)) : id === 'pot' ? art.fruit(l % (l < 50 ? 5 : 6)) : art.crossing(l % 4, (l + 1) % 4, 1, undefined, 0);
+  return <Sheet label={`Level ${l} solved`} class="win"><Art class="trophy" s={art.svg(pic)} /><h2>Level {l} solved</h2><p>{l === 100 ? 'You made it to 100! There are always more levels after this.' : clean ? 'And without a single hint.' : 'Try the next one without a hint.'}</p>
     <button class="big" onClick={next}>Next level</button><button class="quiet" onClick={() => back()}>All games</button></Sheet>;
 }
 function Confetti() {

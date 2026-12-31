@@ -8,11 +8,12 @@ export interface Progress {
   /** By level, from 1: 0 not solved, 1 solved, 2 solved without a hint. */ done: number[];
   /** Boards that were started, by level. */ open: Record<number, Unfinished>;
 }
-export interface Save { v: 1; seen: string[]; sound: boolean; buzz: boolean; games: Record<GameId, Progress> }
+/** made: 2 since version 0.2, when the levels from 15 on were made again. */
+export interface Save { v: 1; made: number; seen: string[]; sound: boolean; buzz: boolean; games: Record<GameId, Progress> }
 
 const KEY = 'doku-save';
 const progress = (): Progress => ({ at: 1, done: [], open: {} });
-export const fresh = (): Save => ({ v: 1, seen: [], sound: true, buzz: true, games: { bee: progress(), pot: progress(), wv: progress() } });
+export const fresh = (): Save => ({ v: 1, made: 2, seen: [], sound: true, buzz: true, games: { bee: progress(), pot: progress(), wv: progress() } });
 
 /** Reads a save, and fills in anything missing or broken, so that an odd one never stops the game. */
 export function read(text: string | null): Save {
@@ -24,7 +25,7 @@ export function read(text: string | null): Save {
     const g = o.games?.[id], to = s.games[id]; if (!g) continue;
     if (Array.isArray(g.done)) to.done = Array.from(g.done as unknown[], x => x === 1 || x === 2 ? x : 0);
     if (Number.isInteger(g.at)) to.at = Math.min(Math.max(1, g.at), unlocked(to));
-    if (g.open && typeof g.open === 'object') for (const [l, u] of Object.entries<any>(g.open)) if (+l >= 1 && Array.isArray(u?.b) && u.b.every(Number.isInteger)) to.open[+l] = { b: u.b, h: !!u.h };
+    if (g.open && typeof g.open === 'object') for (const [l, u] of Object.entries<any>(g.open)) if (+l >= 1 && (o.made === 2 || +l < 15) && Array.isArray(u?.b) && u.b.every(Number.isInteger)) to.open[+l] = { b: u.b, h: !!u.h };
   }
   return s;
 }

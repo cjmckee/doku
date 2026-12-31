@@ -15,3 +15,12 @@ export function shuffle<T>(a: T[], r: Rng): T[] {
   for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+/** The squares that touch a square, up, down and sideways. */
+export const neighbors = (n: number, x: number) => [x >= n ? x - n : -1, x < n * n - n ? x + n : -1, x % n ? x - 1 : -1, x % n < n - 1 ? x + 1 : -1].filter(y => y >= 0);
+
+/** How a game gets harder: each step says from which level it holds, and the kinds of level it takes turns with. The last step goes on forever. */
+export type Climb<T> = [from: number, kinds: T[]][];
+export function climb<T>(steps: Climb<T>, level: number): T {
+  const [from, kinds] = steps.findLast(([l]) => l <= level)!;
+  return kinds[(level - from) % kinds.length];
+}
