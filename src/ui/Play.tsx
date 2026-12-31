@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as art from '../art.ts';
 import { feel } from '../feel.ts';
 import * as bee from '../games/bee.ts';
@@ -62,6 +62,8 @@ export function Play({ id }: { id: GameId }) {
       if (q?.more) s.say = area.length < q.v ? `This patch has ${area.length} squares, and it needs ${q.v} or more.`.replace('1 squares', '1 square') : `This patch has ${area.length} squares. That's enough for the ${q.v}+.`;
       else if (q) s.say = area.length === q.v ? `This patch has all ${q.v} of its squares.`.replace('all 1 of its squares', 'its 1 square') : area.length > q.v ? `This patch has ${area.length} squares, but it should have ${q.v}.` : `This patch has ${area.length} of its ${q.v} squares.`;
     }
+    // the color stays picked, so that a flower can be taken back or moved right after planting it
+    if (id === 'bee' && sound === 'plant' && s.b[s.last] === s.tool) s.say = `Tap ${bee.COLORS[s.tool]} again to remove it, or tap another square to move it.`;
     if (R.full(s.p, s.b)) s.say = ALMOST[id];
     if (id === 'pot' && pot.quarrels(s.p as pot.PotLevel, s.b).length) s.say = 'Twin squares need the same fruit.';
     feel(sad ? 'wrong' : sound); store(); draw();
@@ -78,7 +80,6 @@ export function Play({ id }: { id: GameId }) {
     // a crossing may pass through the other ribbon on its way to the right one
     if (v !== w.v && id !== 'wv') return nudge(id === 'pot' ? 'That fruit isn\'t what the lit-up basket still needs.' : `Pick ${bee.COLORS[w.v]} from the tray first.`);
     put(x, v); if (v !== w.v) { feel('flip'); return draw(); }
-    if (id === 'bee') next(s.p as bee.BeeLevel);
     if (R.solved(s.p, s.b)) { s.won = true; finish(g, 0, true); keep(); feel('win'); draw(); timer.current = window.setTimeout(() => { s.sheet = true; draw(); }, 1300); return; }
     feel(id === 'pot' ? 'line' : id === 'wv' ? 'flip' : 'plant'); onward();
   };
@@ -96,8 +97,7 @@ export function Play({ id }: { id: GameId }) {
       if (v >= 0 && v !== bee.CROSS && v !== s.tool && s.tool !== bee.CROSS) { s.tool = v; s.hint = null; s.say = `Tap a square to move ${bee.COLORS[v]}, or tap it again to remove it.`; feel('look'); return draw(); }
       mark();
       if (v === s.tool) { put(x, bee.EMPTY); return settle(before, 'lift'); }
-      put(x, s.tool); if (s.tool !== bee.CROSS) next(p);
-      return settle(before, s.tool === bee.CROSS ? 'tick' : 'plant');
+      put(x, s.tool); return settle(before, s.tool === bee.CROSS ? 'tick' : 'plant');
     }
     if (id === 'pot') {
       if (pot.fixed(s.p as pot.PotLevel, x)) { s.say = 'This one comes with the puzzle, so it stays.'; feel('look'); return draw(); }
@@ -108,8 +108,6 @@ export function Play({ id }: { id: GameId }) {
     if (wv.same(s.p as wv.WvLevel, x)) { s.say = 'Both ribbons are the same color here, so this one is settled.'; feel('look'); return draw(); }
     mark(); put(x, (s.b[x] + 1) % 3); settle(before, 'flip');
   };
-  /** Moves on to the next flower that isn't planted yet. */
-  const next = (p: bee.BeeLevel) => { const c = range(p.k).map(i => (s.tool + i) % p.k).find(i => !s.b.includes(i)); if (c !== undefined) s.tool = c; };
   const lineTap = (l: number) => {
     if (s.won) return; if (step) { if (step.arrow !== l) return nudge(); feel('look'); return onward(); }
     s.line = s.line === l ? -1 : l; s.hint = null; feel('look');
@@ -132,7 +130,8 @@ export function Play({ id }: { id: GameId }) {
     else { d.x = +t.dataset.x!; d.v = s.b[d.x]; if (id === 'pot') { tap(d.x); if (step) return; d.v = s.b[d.x]; d.moved = true; if (pot.fixed(s.p as pot.PotLevel, d.x)) return; } }
     drag.current = d;
   };
-  useEffect(() => {
+  // before the page is painted, so that a quick tap never meets the listeners of the step before
+  useLayoutEffect(() => {
     const change = (d: Drag, x: number, v: number) => { if (step) { if (step.put?.x === x && step.put.v === v) walk(x, v); return; } if (!d.kept && id !== 'pot') { mark(); d.kept = true; } const before = [...s.b]; put(x, v); settle(before, id === 'wv' ? 'flip' : v === bee.CROSS || v < 0 ? 'tick' : 'plant'); };
     const move = (e: PointerEvent) => {
       const d = drag.current; if (!d || s.won) return;
@@ -168,7 +167,7 @@ export function Play({ id }: { id: GameId }) {
       // a flower dragged off the board goes back to the tray
       if (x < 0) { if (d.from === 'board' && !(e.target as Element).closest?.('.board')) { mark(); put(d.x, bee.EMPTY); settle(before, 'lift'); } return; }
       if (s.b[x] === d.v || isBee(x) || id === 'pot' && pot.fixed(s.p as pot.PotLevel, x)) return;
-      mark(); put(x, d.v); if (id === 'bee') next(s.p as bee.BeeLevel); settle(before, 'plant');
+      mark(); put(x, d.v); settle(before, 'plant');
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
     return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
@@ -185,7 +184,7 @@ export function Play({ id }: { id: GameId }) {
   const again = () => { if (s.b.join() === R.blank(s.p).join()) return; mark(); s.b = R.blank(s.p); s.hint = null; s.say = 'Cleared. Undo brings it back.'; s.focus = s.line = s.last = -1; feel('lift'); store(); draw(); };
   const hint = () => {
     if (!s.hint) { s.hint = R.hint(s.p, s.b); if (!s.hint) return; s.say = s.hint.text; s.focus = -1; s.line = s.hint.line ?? -1; s.last = -1; if (!s.hint.wrong) s.hinted = true; feel('look'); store(); return draw(); }
-    const { x, v } = s.hint.move, before = [...s.b]; s.hinted = true; mark(); put(x, v); if (id === 'bee' && v >= 0) next(s.p as bee.BeeLevel); if (id === 'pot' && v >= 0) s.line = -1; settle(before, v < 0 ? 'lift' : 'plant');
+    const { x, v } = s.hint.move, before = [...s.b]; s.hinted = true; mark(); put(x, v); if (id === 'pot' && v >= 0) s.line = -1; settle(before, v < 0 ? 'lift' : 'plant');
   };
   const learned = () => { if (!s.help) for (const t of s.lessons) if (!save.seen.includes(t.id)) save.seen.push(t.id); s.lessons = []; s.help = false; keep(); draw(); };
 
@@ -200,7 +199,7 @@ export function Play({ id }: { id: GameId }) {
       <div class="stage"><Board id={id} p={s.p} b={s.b} focus={step ? step.focus : s.focus} line={step ? step.line : s.line} cells={step ? step.cells ?? (step.put && [step.put.x]) : s.hint?.cells} clues={step ? step.look !== undefined ? [step.look] : step.clues : s.hint?.clues} gone={step?.gone} arrow={step?.arrow} last={s.last} won={s.won} /></div>
       <p key={step ? `${s.step}-${s.nudge}` : 'say'} class={'say' + (s.hint || step ? ' tip' : '') + (step ? s.say ? ' walk no' : ' walk' : '')} role="status">{step ? s.say || step.say : s.won ? CHEERS[s.l % CHEERS.length] : s.say || GOAL[id]}</p>
       {id === 'pot' && <Baskets p={s.p as pot.PotLevel} b={s.b} line={step ? step.line : s.line} />}
-      {tray.length > 0 && <div class="tray">{tray.map(t => <button key={t} data-t={t} class={id === 'bee' && t !== bee.CROSS && s.b.includes(t) ? 'used' : ''} aria-pressed={s.tool === t} aria-label={toolName(t)}><Art s={toolArt(t)} /></button>)}</div>}
+      {tray.length > 0 && <div class="tray">{tray.map(t => <button key={t} data-t={t} class={(id === 'bee' && t !== bee.CROSS && s.b.includes(t) ? 'used' : '') + (id === 'bee' && step?.put?.v === t && s.tool !== t ? ' look' : '')} aria-pressed={s.tool === t} aria-label={toolName(t)}><Art s={toolArt(t)} /></button>)}</div>}
     </div>
     {s.l === 0 ? <div class="tools guide"><button disabled={s.won} onClick={() => { finish(g, 0, true); begin(unlocked(g)); }}>Skip</button><span class="dots" aria-label={`Step ${s.step + 1} of ${WALKS[id].steps.length}`}>{WALKS[id].steps.map((_, i) => <i key={i} class={s.won || i < s.step ? 'past' : i === s.step ? 'on' : ''} />)}</span>
       {step && !step.put && step.look === undefined && step.arrow === undefined ? <button class="on" onClick={() => { feel('look'); onward(); }}>Continue</button> : <span />}</div>

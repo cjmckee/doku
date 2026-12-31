@@ -16,6 +16,11 @@ test('lessons show boards that follow the rules, and end on a happy one', () => 
   for (const id of ['bee-torn', 'bee-moth']) { const { t } = last(id), p = t.p as bee.BeeLevel; expect(t.frames.some(f => bee.mood(p, f.b, p.clues[0]) < 0), id).toBe(true); }
   for (const id of ['wv-ends', 'wv-pairs']) { const { t } = last(id); expect(t.frames.some(f => wv.unhappy(t.p as wv.WvLevel, f.b) > 0), id).toBe(true); }
 });
+test('Overlap: a number is right as soon as its patch has that many squares, even with open squares beside it', () => {
+  const p: wv.WvLevel = { n: 3, k: 3, R: [0, 1, 0], C: [2, 0, 1], clues: [{ p: 4, v: 2 }], ends: [-1, 2, -1, -1, -1, -1], sol: [], order: [] }, b = wv.blank(p), look = () => [wv.mood(p, b, p.clues[0]), wv.endMood(p, b, 1)];
+  expect(look()).toEqual([0, 0]); b[4] = wv.ROW; b[3] = wv.COL; expect(look()).toEqual([1, 1]);
+  b[3] = wv.ROW; expect(look()).toEqual([-1, -1]);
+});
 test('the lesson about numberless bees shows an unhappy bee first', () => {
   const t = LESSONS.find(x => x.id === 'bee-plain')!, p = t.p as bee.BeeLevel; expect(bee.mood(p, t.frames[1].b, p.clues[0])).toBe(-1);
 });

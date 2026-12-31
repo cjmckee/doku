@@ -2,7 +2,9 @@ import { range } from './games/common.ts';
 import type { Bee } from './games/bee.ts';
 
 // Everything is drawn here, as SVG text on a 100 by 100 square.
-const INK = '#1c2333', RED = '#d6202f';
+const INK = '#1c2333', RED = '#d6202f', GREEN = '#b5f0bb', LEAF = '#1d5c38';
+/** Behind a number in Overlap: white, red when it can't be right, and soft green with a ring when it is. */
+const disc = (x: number, y: number, r: number, mood: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${mood < 0 ? RED : mood > 0 ? GREEN : '#fff'}"${mood > 0 ? ' stroke="#5cb878" stroke-width="4"' : ''}/>`;
 export const svg = (s: string, box = '0 0 100 100') => `<svg viewBox="${box}" aria-hidden="true">${s}</svg>`;
 const num = (x: number, y: number, size: number, fill: string, t: string | number) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="600" font-size="${size}" fill="${fill}">${t}</text>`;
 
@@ -38,8 +40,24 @@ const FRUITS = [
   '<path d="M52 24C82 16 92 44 82 68 74 88 56 92 44 86 18 74 14 34 52 24z" fill="#bb55dd" stroke="#6d1f8c" stroke-width="3"/><path d="M52 26q-4-10 2-18" stroke="#6b4423" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M55 14q14-10 24-2-10 11-24 2z" fill="#3fa34d"/><path d="M30 44q5-9 14-11" stroke="#dcb0f5" stroke-width="5" fill="none" stroke-linecap="round"/>',
 ];
 /** In a basket: any fruit at all. */
-const mystery = `<path d="M22 34h56l8 50q0 6-6 6H20q-6 0-6-6z" fill="${INK}"/><path d="M34 34q0-22 16-22t16 22" fill="none" stroke="${INK}" stroke-width="7"/>${num(50, 80, 50, '#fff', '?')}`;
+const mystery = `<circle cx="50" cy="54" r="36" fill="${INK}"/><path d="M50 20q0-8 6-13" stroke="#6b4423" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M56 13q12-8 20 0-10 8-20 0z" fill="#3fa34d"/>${num(50, 73, 54, '#fff', '?')}`;
 export const fruit = (f: number, faces = true) => f >= FRUITS.length ? mystery : FRUITS[f] + (faces ? f === 2 || f === 5 ? face('#fff') : f === 4 ? '<circle cx="50" cy="56" r="15" fill="#ffe3bd"/>' + face(INK) : face(INK) : '');
+/** Ways to pile up fruit: x and y of every piece, back ones first. Neighbors in the list get different ones, so that no pile looks like a pattern to copy. */
+const PILES: Record<number, number[][][]> = {
+  1: [[[0, 34]]], 2: [[[-14, 35], [14, 32]], [[-9, 19], [11, 37]], [[-14, 31], [13, 36]]],
+  3: [[[3, 16], [-16, 36], [15, 38]], [[-16, 19], [14, 17], [-1, 38]], [[17, 18], [-15, 25], [9, 40]], [[-17, 18], [15, 25], [-8, 40]]],
+  4: [[[-13, 16], [16, 18], [-17, 38], [12, 40]], [[2, 15], [-22, 31], [23, 30], [0, 40]], [[-17, 18], [12, 15], [-11, 40], [18, 37]]],
+  5: [[[-15, 16], [15, 18], [-29, 37], [1, 40], [29, 37]], [[-29, 21], [1, 16], [29, 20], [-15, 40], [15, 39]], [[14, 16], [-15, 17], [29, 38], [-30, 36], [0, 40]]],
+  6: [[[-28, 19], [1, 16], [29, 20], [-30, 39], [-1, 40], [28, 41]], [[-15, 16], [14, 17], [-32, 32], [32, 31], [-13, 40], [14, 41]]],
+};
+/** A basket from the list in Potluck. room: the most fruit one holds in this level, so that they're all as wide. i: which one it is. */
+export const basket = (fruits: number[], room: number, i: number) => {
+  const w = room > 4 ? 50 : 40, piles = PILES[fruits.length], pile = piles[i % piles.length], CANE = '#a8652a', DARK = '#6f3d14';
+  const weave = range(room > 4 ? 6 : 5).map(j => { const n = room > 4 ? 6 : 5, x = (j - n / 2) * (2 * w - 14) / n; return `<path d="M${x + 1.5} ${j % 2 ? 57 : 62}h${(2 * w - 14) / n - 3}" />`; }).join('');
+  return svg(`<path d="M${-w + 5} 52V28Q${-w + 5} 3 ${-w + 30} 3H${w - 30}Q${w - 5} 3 ${w - 5} 28V52z" fill="#fff6e6" stroke="${DARK}" stroke-width="6"/><path d="M${-w + 5} 52V28Q${-w + 5} 3 ${-w + 30} 3H${w - 30}Q${w - 5} 3 ${w - 5} 28V52" fill="none" stroke="#d99a55" stroke-width="3"/>
+${pile.map(([x, y], j) => `<g transform="translate(${x} ${y > 30 ? y - 2 : y}) rotate(${[-12, 9, 14, -8, 6, -14][(i + j) % 6]}) scale(.37) translate(-50 -52)">${fruit(fruits[j], false)}</g>`).join('')}
+<path d="M${-w + 4} 50H${w - 4}L${w - 9} 66q-1 4-5 4H${-w + 14}q-4 0-5-4z" fill="${CANE}" stroke="${DARK}" stroke-width="2"/><g stroke="#e0a866" stroke-width="3" stroke-linecap="round">${weave}</g><rect x="${-w + 1}" y="47" width="${2 * w - 2}" height="6" rx="3" fill="#d99a55" stroke="${DARK}" stroke-width="1.5"/>`, `${-w} -1 ${2 * w} 72`);
+};
 export const eraser = '<g transform="rotate(-35 50 50)"><rect x="18" y="32" width="64" height="36" rx="9" fill="#ff9db8" stroke="#1c2333" stroke-width="4"/><path d="M50 32h23q9 0 9 9v18q0 9-9 9H50z" fill="#fff" stroke="#1c2333" stroke-width="4"/></g>';
 
 // ---- ribbons. Every color also has its own pattern
@@ -53,11 +71,11 @@ export const crossing = (r: number, c: number, st: number, v: number | undefined
   const row = strip(r, !st), col = upright(strip(c, !st)), shade = `<path d="M10 90h80v6H10z" fill="${INK}" opacity=".22"/>`;
   const a = st === 1 ? col + shade + row : st === 2 ? row + upright(shade) + col
     : `${col}<path d="M-2 10H92L10 90H-2z" fill="${RIBBON[r][2]}"/><path d="M-2 15h88M-2 85h16" stroke="${RIBBON[r][1]}" stroke-opacity=".5" stroke-width="3" stroke-dasharray="9 6"/><path d="M12 88L88 12" stroke="#272b80" stroke-opacity=".55" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/>`;
-  return a + (v ? `<circle cx="50" cy="50" r="27" fill="${mood < 0 ? RED : mood > 0 ? INK : '#fff'}"/>${v < 0 ? `<g fill="${mood ? '#fff' : '#d6206a'}">${BUTTON[-1 - v]}</g>` : num(50, more ? 61 : 63, more ? 31 : 38, mood ? '#fff' : INK, v + (more ? '+' : ''))}` : '');
+  return a + (v ? `${disc(50, 50, 27, mood)}${v < 0 ? `<g fill="${mood < 0 ? '#fff' : mood > 0 ? LEAF : '#d6206a'}">${BUTTON[-1 - v]}</g>` : num(50, more ? 61 : 63, more ? 31 : 38, mood < 0 ? '#fff' : mood > 0 ? LEAF : INK, v + (more ? '+' : ''))}` : '');
 };
 export const hole = `<rect x="8" y="8" width="84" height="84" rx="20" fill="#1a1d5c"/><rect x="14" y="14" width="72" height="72" rx="15" fill="none" stroke="#8d92e8" stroke-width="3" stroke-dasharray="8 7"/>`;
 /** The end of a ribbon that has a total on it. */
-export const total = (c: number, row: boolean, v: number, mood: number) => { const at = row ? [35, 50] : [50, 35]; return svg(`<path d="${row ? 'M60 10H20q-24 40 0 80h40z' : 'M10 60V20q40-24 80 0v40z'}" fill="${RIBBON[c][0]}"/>${v < 0 ? '' : `<circle cx="${at[0]}" cy="${at[1]}" r="25" fill="${mood < 0 ? RED : mood > 0 ? INK : '#fff'}"/>${num(at[0], at[1] + 13, 38, mood ? '#fff' : INK, v)}`}`, row ? '0 0 60 100' : '0 0 100 60'); };
+export const total = (c: number, row: boolean, v: number, mood: number) => { const at = row ? [35, 50] : [50, 35]; return svg(`<path d="${row ? 'M60 10H20q-24 40 0 80h40z' : 'M10 60V20q40-24 80 0v40z'}" fill="${RIBBON[c][0]}"/>${v < 0 ? '' : `${disc(at[0], at[1], 25, mood)}${num(at[0], at[1] + 13, 38, mood < 0 ? '#fff' : mood > 0 ? LEAF : INK, v)}`}`, row ? '0 0 60 100' : '0 0 100 60'); };
 export const ribbonEnd = (c: number, row: boolean) => row ? svg(`<path d="M40 10H18q-24 40 0 80h22z" fill="${RIBBON[c][0]}"/>`, '0 0 40 100') : svg(`<path d="M10 40V18q40-24 80 0v22z" fill="${RIBBON[c][0]}"/>`, '0 0 100 40');
 /** Six colors of paper for the end of a level. */
 export const PAPER = ['#ff5d8f', '#ffc21a', '#23b5a5', '#5a8dff', '#fff', '#ff8a1f'];

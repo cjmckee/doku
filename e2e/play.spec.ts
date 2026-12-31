@@ -41,6 +41,11 @@ test('Beeline: drag a flower from the tray, move it, take it off, and swipe to c
   await drag(page, [cell(page, x), cell(page, x + 1)]); for (const y of [x, x + 1]) await expect(cell(page, y)).toHaveAttribute('aria-label', 'crossed out');
   await page.getByRole('button', { name: 'Undo' }).click(); for (const y of [x, x + 1]) await expect(cell(page, y)).toHaveAttribute('aria-label', 'empty');
 });
+test('Beeline: the color stays picked, so the next tap removes or moves the flower', async ({ page }) => {
+  await open(page, 'bee'); const p = bee.gen(1), [a, b] = bee.blank(p).map((_, x) => x).filter(x => !bee.beeAt(p, x) && !p.sol.includes(x)), is = (x: number, l: string) => expect(cell(page, x)).toHaveAttribute('aria-label', l);
+  await tool(page, 1).click(); await cell(page, a).click(); await is(a, 'yellow flower'); await expect(tool(page, 1)).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('.say')).toContainText('Tap yellow again');
+  await cell(page, a).click(); await is(a, 'empty'); await cell(page, a).click(); await cell(page, b).click(); await is(b, 'yellow flower'); await is(a, 'empty');
+});
 test('Beeline: tapping a bee says what it knows', async ({ page }) => {
   await open(page, 'bee'); const q = bee.gen(1).clues[0];
   await cell(page, q.p).click(); await expect(page.locator('.say')).toHaveText(bee.says(q)); await expect(page.locator('.stage .reach').first()).toBeVisible();
@@ -79,7 +84,7 @@ for (const id of ['bee', 'pot', 'wv'] as const) test(`${id}: a new player is wal
     else {
       const { x, v } = s.put, before = await cell(page, x).getAttribute('aria-label'), other = Array.from(p.sol.keys()).find(y => y !== x && !(id === 'bee' && bee.beeAt(p as bee.BeeLevel, y)))!;
       await cell(page, other).click(); await expect(page.locator('.say')).toHaveText('Try the glowing square.'); expect(await cell(page, x).getAttribute('aria-label')).toBe(before);
-      if (id === 'pot') await tool(page, v).click(); for (let i = 0; i < (id === 'wv' ? v : 1); i++) await cell(page, x).click(NOW);
+      if (id !== 'wv') await tool(page, v).click(NOW); for (let i = 0; i < (id === 'wv' ? v : 1); i++) await cell(page, x).click(NOW);
     }
   }
   await expect(box).toContainText('You solved it!'); await page.getByRole('button', { name: 'Start level 1' }).click(); await expect(page.locator('.lv')).toContainText('Level 1'); await expect(box).toHaveCount(0);
