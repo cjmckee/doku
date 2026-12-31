@@ -14,6 +14,17 @@ export const PITCH: Record<GameId, string> = { bee: 'Follow the bees to hidden f
 const made = new Map<string, AnyLevel>();
 export function level(id: GameId, l: number): AnyLevel {
   const key = id + l; let p = made.get(key);
-  if (!p) { p = RULES[id].gen(l); made.set(key, p); if (made.size > 12) made.delete(made.keys().next().value!); }
+  if (!p) { p = RULES[id].gen(l); keep(key, p); }
   return p;
+}
+const keep = (key: string, p: AnyLevel) => { made.set(key, p); if (made.size > 12) made.delete(made.keys().next().value!); };
+
+let maker: Worker | undefined;
+/** Makes a level ahead of time and out of the way, because the big boards take a phone long enough to notice. Without it, the level is made when it's opened. */
+export function prepare(id: GameId, l: number) {
+  if (made.has(id + l)) return;
+  try {
+    if (!maker) { maker = new Worker(new URL('./maker.ts', import.meta.url), { type: 'module' }); maker.onmessage = e => { if (!made.has(e.data.key)) keep(e.data.key, e.data.p); }; }
+    maker.postMessage({ id, l });
+  } catch { /* no workers here */ }
 }

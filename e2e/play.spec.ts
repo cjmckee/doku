@@ -58,10 +58,10 @@ test('Overlap: solve by swiping and tapping', async ({ page }) => {
   for (const x of p.sol.keys()) if (!wv.same(p, x)) for (let i = 0; i < p.sol[x]; i++) await cell(page, x).click();
   await expect(page.getByRole('dialog', { name: 'Level 1 solved' })).toBeVisible(); expect(errors).toEqual([]);
 });
-for (const id of ['bee', 'pot', 'wv']) test(`${id}: hints finish a late level, and it counts as solved with hints`, async ({ page }) => {
-  const errors = await open(page, id, 16);
-  for (let i = 0; i < 90 && !await page.locator('.won').count(); i++) await page.locator('.tools button').nth(2).click();
-  await expect(page.getByRole('dialog', { name: 'Level 16 solved' })).not.toContainText('without a single hint'); expect((await saved(page)).games[id].done[15]).toBe(1); expect(errors).toEqual([]);
+for (const id of ['bee', 'pot', 'wv']) for (const l of [16, 97]) test(`${id}: hints finish level ${l}, and it counts as solved with hints`, async ({ page }) => {
+  const errors = await open(page, id, l);
+  for (let i = 0; i < 160 && !await page.locator('.won').count(); i++) await page.locator('.tools button').nth(2).click();
+  await expect(page.getByRole('dialog', { name: `Level ${l} solved` })).not.toContainText('without a single hint'); expect((await saved(page)).games[id].done[l - 1]).toBe(1); expect(errors).toEqual([]);
 });
 test('lessons show once, when a level first needs them', async ({ page }) => {
   await open(page, 'bee', 1, []); const box = page.getByRole('dialog');
@@ -100,6 +100,25 @@ test('every lesson and board fits the screen', async ({ page }) => {
     expect(await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth])).toEqual([0, 0]);
     expect((await page.locator('.stage .board').boundingBox())!.width).toBeGreaterThan(225); expect((await page.locator('.tools').boundingBox())!.y).toBeLessThan(page.viewportSize()!.height - 40);
   }
+});
+test('late boards fit the screen, and each new thing has a lesson of its own', async ({ page }) => {
+  await open(page, 'bee'); const box = page.getByRole('dialog');
+  const at = async (id: string, l: number, seen: string[]) => { await page.evaluate(([k, id, l, seen]) => localStorage.setItem(k as string, JSON.stringify({ v: 1, made: 2, seen, games: { [id as string]: { at: l, done: Array((l as number) - 1).fill(1), intro: true } } })), [KEY, id, l, seen] as const); await page.goto(`./?${id}${l}#${id}`); await expect(page.locator('.stage .board')).toBeVisible(); };
+  for (const [id, l, lesson] of [['bee', 18, 'bee-hedge'], ['bee', 36, 'bee-torn'], ['bee', 58, 'bee-moth'], ['pot', 18, 'pot-spare'], ['pot', 38, 'pot-gap'], ['pot', 58, 'pot-twins'], ['pot', 70, 'pot-any'], ['wv', 18, 'wv-ends'], ['wv', 36, 'wv-holes'], ['wv', 54, 'wv-pairs'], ['wv', 66, 'wv-more']] as const) {
+    // everything before it has been seen, so only the new lesson comes up
+    await at(id, l, ALL.filter(t => t !== lesson)); await expect(box).toContainText(LESSONS.find(t => t.id === lesson)!.title); await expect(page.locator('.sheet .dots')).toHaveCount(0);
+    expect(await page.locator('.sheet').evaluate(e => e.scrollHeight - e.clientHeight), lesson).toBeLessThanOrEqual(1);
+  }
+  for (const [id, l] of [['bee', 100], ['pot', 18], ['pot', 33], ['pot', 85], ['pot', 100], ['wv', 100]] as const) {
+    await at(id, l, ALL); expect(await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth]), id + l).toEqual([0, 0]);
+    expect((await page.locator('.stage .board').boundingBox())!.width, id + l).toBeGreaterThan(220); expect(await page.locator('.tools').evaluate(e => e.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+  }
+});
+test('Overlap and Beeline: holes and hedges stay empty', async ({ page }) => {
+  await open(page, 'wv', 36); const p = wv.gen(36), h = p.holes![0]; await cell(page, h).click(); await expect(page.locator('.say')).toContainText('A hole'); await expect(cell(page, h)).toHaveAttribute('aria-label', 'hole');
+  await page.goto('./?b#bee'); await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ v: 1, made: 2, seen: [], games: { bee: { at: 18, done: Array(17).fill(1), intro: true } } })), KEY); await page.reload();
+  for (let i = 0; i < 9 && await page.getByRole('dialog').count(); i++) await page.locator('.sheet .big').click();
+  const w = bee.gen(18).walls![0]; await cell(page, w).click(); await expect(page.locator('.say')).toContainText('A hedge'); expect((await saved(page)).games.bee.open).toEqual({});
 });
 test('opens without a connection once it has been opened before', async ({ page, context }) => {
   await page.goto('./'); await page.evaluate(async () => { await navigator.serviceWorker.ready; }); await context.setOffline(true);

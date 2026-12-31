@@ -6,7 +6,7 @@ import { count, keep, save, unlocked } from '../save.ts';
 import { back } from './App.tsx';
 import { Art } from './bits.tsx';
 
-const PAGE = 40;
+const PAGE = 50;
 export function Levels({ id }: { id: GameId }) {
   const g = save.games[id], top = unlocked(g), [page, set] = useState(Math.max(0, g.at - 1) / PAGE | 0), { solved, clean } = count(g);
   const pick = (l: number) => { g.at = l; keep(); back(id); };
