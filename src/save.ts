@@ -1,0 +1,42 @@
+import type { GameId } from './games/common.ts';
+
+// Everything a player has done, kept in the browser's own storage. The levels themselves are made again from their number.
+
+export interface Unfinished { b: number[]; /** A hint was used. */ h?: boolean }
+export interface Progress {
+  /** The level that opens next. */ at: number;
+  /** By level, from 1: 0 not solved, 1 solved, 2 solved without a hint. */ done: number[];
+  /** Boards that were started, by level. */ open: Record<number, Unfinished>;
+}
+export interface Save { v: 1; seen: string[]; sound: boolean; buzz: boolean; games: Record<GameId, Progress> }
+
+const KEY = 'doku-save';
+const progress = (): Progress => ({ at: 1, done: [], open: {} });
+export const fresh = (): Save => ({ v: 1, seen: [], sound: true, buzz: true, games: { bee: progress(), pot: progress(), wv: progress() } });
+
+/** Reads a save, and fills in anything missing or broken, so that an odd one never stops the game. */
+export function read(text: string | null): Save {
+  const s = fresh(); let o: any; try { o = JSON.parse(text ?? ''); } catch { return s; }
+  if (!o || typeof o !== 'object') return s;
+  if (Array.isArray(o.seen)) s.seen = o.seen.filter((x: unknown) => typeof x === 'string');
+  s.sound = o.sound !== false; s.buzz = o.buzz !== false;
+  for (const id of ['bee', 'pot', 'wv'] as GameId[]) {
+    const g = o.games?.[id], to = s.games[id]; if (!g) continue;
+    if (Array.isArray(g.done)) to.done = Array.from(g.done as unknown[], x => x === 1 || x === 2 ? x : 0);
+    if (Number.isInteger(g.at)) to.at = Math.min(Math.max(1, g.at), unlocked(to));
+    if (g.open && typeof g.open === 'object') for (const [l, u] of Object.entries<any>(g.open)) if (+l >= 1 && Array.isArray(u?.b) && u.b.every(Number.isInteger)) to.open[+l] = { b: u.b, h: !!u.h };
+  }
+  return s;
+}
+/** The highest level that can be played: the one after the last solved. */
+export const unlocked = (g: Progress) => g.done.length + 1;
+export const count = (g: Progress) => ({ solved: g.done.filter(Boolean).length, clean: g.done.filter(x => x === 2).length });
+export function finish(g: Progress, level: number, clean: boolean) {
+  while (g.done.length < level) g.done.push(0);
+  g.done[level - 1] = Math.max(g.done[level - 1], clean ? 2 : 1); delete g.open[level]; g.at = level + 1;
+}
+
+export let save: Save = fresh();
+export function load() { try { save = read(localStorage.getItem(KEY)); } catch { /* private windows may refuse */ } }
+export function keep() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* the game works, it just won't be remembered */ } }
+export function reset() { save = { ...fresh(), sound: save.sound, buzz: save.buzz }; keep(); }
