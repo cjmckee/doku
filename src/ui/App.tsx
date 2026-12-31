@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { GameId } from '../games/common.ts';
 import { IDS } from '../games/index.ts';
+import { newer, update } from '../offline/update.ts';
 import { Home } from './Home.tsx';
+import { ICON } from '../art.ts';
+import { Art } from './bits.tsx';
 import { Levels } from './Levels.tsx';
 import { Play } from './Play.tsx';
 
@@ -16,5 +19,16 @@ export function App() {
   useEffect(() => { const f = () => set(location.hash.slice(1)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const [name, page] = at.split('-'), id = IDS.find(i => i === name);
   useEffect(() => { document.body.dataset.g = id ?? ''; document.querySelector('meta[name=theme-color]')?.setAttribute('content', TINT[id ?? '']); }, [id]);
-  return !id ? <Home /> : page === 'levels' ? <Levels id={id} /> : <Play key={id} id={id} />;
+  return <><News />{!id ? <Home /> : page === 'levels' ? <Levels id={id} /> : <Play key={id} id={id} />}</>;
+}
+
+/** Says that a newer version is ready. It lies over the top bar, so that the board never moves under a finger. */
+function News() {
+  const [, tick] = useState(0), [busy, set] = useState(false);
+  useEffect(() => { const f = () => tick(n => n + 1), stop = newer.listen(f); f(); return stop; }, []);
+  return <div class="news" role="status" hidden={!newer.shown}>{newer.shown && <>
+    <span>A new version is ready</span>
+    <button class="go" disabled={busy} onClick={() => { set(true); void update(); }}>{busy ? 'Updating' : 'Update'}</button>
+    <button class="round" aria-label="Later" onClick={newer.later}><Art s={ICON.close} /></button>
+  </>}</div>;
 }
