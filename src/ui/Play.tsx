@@ -7,6 +7,7 @@ import { level, NAME, prepare, RULES, type AnyLevel } from '../games/index.ts';
 import * as pot from '../games/pot.ts';
 import * as wv from '../games/wv.ts';
 import { lessonsFor, type Lesson } from '../lessons.ts';
+import { musicFor, musicWon } from '../music.ts';
 import { finish, keep, save, unlocked } from '../save.ts';
 import { WALKS, type Step } from '../walkthrough.ts';
 import { back, go } from './App.tsx';
@@ -40,6 +41,8 @@ export function Play({ id }: { id: GameId }) {
   // makes the next level while nobody is waiting for it
   useEffect(() => { const w = setTimeout(() => prepare(id, s.l + 1), 900); return () => clearTimeout(w); }, [s.l]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // before the tap that opened the level is over, because iPhones start no music after it
+  useLayoutEffect(() => musicFor(`${id} ${s.l}`), [s.l]);
 
   const store = () => { g.open[s.l] = { b: [...s.b], h: s.hinted }; keep(); };
   /** Remembers the board for Undo. Call it before a move. */
@@ -52,7 +55,7 @@ export function Play({ id }: { id: GameId }) {
   const settle = (before: number[], sound: Parameters<typeof feel>[0]) => {
     s.hint = null; s.say = ''; if (id === 'wv') s.line = -1;
     if (R.solved(s.p, s.b)) {
-      s.won = true; s.focus = s.line = -1; finish(g, s.l, !s.hinted); keep(); feel('win'); draw();
+      s.won = true; s.focus = s.line = -1; finish(g, s.l, !s.hinted); keep(); feel('win'); musicWon(); draw();
       timer.current = window.setTimeout(() => { s.sheet = true; draw(); }, 1300); return;
     }
     const sad = unhappy(before) < unhappy(s.b);
@@ -80,7 +83,7 @@ export function Play({ id }: { id: GameId }) {
     // a crossing may pass through the other ribbon on its way to the right one
     if (v !== w.v && id !== 'wv') return nudge(id === 'pot' ? 'That fruit isn\'t what the lit-up basket still needs.' : `Pick ${bee.COLORS[w.v]} from the tray first.`);
     put(x, v); if (v !== w.v) { feel('flip'); return draw(); }
-    if (R.solved(s.p, s.b)) { s.won = true; finish(g, 0, true); keep(); feel('win'); draw(); timer.current = window.setTimeout(() => { s.sheet = true; draw(); }, 1300); return; }
+    if (R.solved(s.p, s.b)) { s.won = true; finish(g, 0, true); keep(); feel('win'); musicWon(); draw(); timer.current = window.setTimeout(() => { s.sheet = true; draw(); }, 1300); return; }
     feel(id === 'pot' ? 'line' : id === 'wv' ? 'flip' : 'plant'); onward();
   };
 
