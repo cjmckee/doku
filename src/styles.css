@@ -69,6 +69,11 @@ button:disabled{cursor:default}
 .ghost{position:fixed;left:0;top:0;z-index:20;pointer-events:none}.ghost .art{width:84px;margin:-74px 0 0 -42px;filter:drop-shadow(0 6px 4px #0004)}[hidden]{display:none!important}
 .paper{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:15}.paper i{position:absolute;top:-20px;width:11px;height:17px;border-radius:3px;animation:fall var(--t) var(--d) cubic-bezier(.3,.2,.7,1) both}
 
+/* a newer version is ready. Level 0 would start over, so it isn't mentioned there */
+.news{position:fixed;z-index:9;top:max(6px,env(safe-area-inset-top));left:max(8px,calc(50vw - 264px));right:max(8px,calc(50vw - 264px));display:flex;align-items:center;gap:8px;background:#fff;color:var(--ink);border-radius:16px;padding:2px 2px 2px 14px;box-shadow:0 4px 14px #0004;animation:step .3s}
+.news span:first-child{flex:1;font-weight:800;line-height:1.2}.news .go{background:var(--ink);color:#fff;border-radius:12px;padding:0 16px}.news .round .art{width:20px}.news :focus-visible{outline-color:var(--ink);box-shadow:none}
+.news:not([hidden])~.home,.news:not([hidden])~.levels{padding-top:62px}.news:has(~.play .guide){display:none}
+
 /* panels */
 .shade{position:fixed;inset:0;z-index:10;background:#0b1020a6;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
 .sheet{width:100%;max-width:460px;max-height:100%;overflow:auto;background:#fff;color:var(--ink);border-radius:28px 28px 0 0;padding:20px 20px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;animation:rise .32s cubic-bezier(.2,1.2,.4,1);outline:0}

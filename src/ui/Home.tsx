@@ -4,7 +4,7 @@ import * as art from '../art.ts';
 import type { GameId } from '../games/common.ts';
 import { IDS, NAME, PITCH } from '../games/index.ts';
 import { feel } from '../feel.ts';
-import { install, installed } from '../offline/update.ts';
+import { check, install, installed, newer, update } from '../offline/update.ts';
 import { count, keep, reset, save } from '../save.ts';
 import { go } from './App.tsx';
 import { Art, Sheet } from './bits.tsx';
@@ -34,7 +34,10 @@ export function Home() {
 
 function Settings({ close }: { close: () => void }) {
   const [, tick] = useState(0), [sure, ask] = useState(false), again = () => tick(n => n + 1);
+  const [look, setLook] = useState<'' | 'busy' | 'new' | 'latest' | 'failed'>('');
   useEffect(() => { install.changed = again; return () => { install.changed = undefined; }; }, []);
+  useEffect(() => newer.listen(again), []);
+  const seek = async () => { setLook('busy'); const f = await check(); setLook(f); if (f === 'new') void update(); };
   const toggle = (key: 'sound' | 'buzz') => { save[key] = !save[key]; keep(); feel('plant'); again(); };
   const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   return <Sheet label="Settings" close={close}>
@@ -44,6 +47,8 @@ function Settings({ close }: { close: () => void }) {
     {!installed() && (install.ask ? <button class="big" onClick={() => { void install.ask!.prompt(); install.ask = undefined; again(); }}>Add to home screen</button>
       : <p>{apple ? 'To keep Doku on your home screen, open it in Safari, tap Share, then Add to Home Screen.' : 'To keep Doku on your home screen, open your browser\'s menu and choose Install app or Add to home screen.'} It works without a connection.</p>)}
     {sure ? <div class="pair"><button class="quiet" onClick={() => ask(false)}>Keep it</button><button class="big danger" onClick={() => { reset(); close(); }}>Erase everything</button></div> : <button class="quiet" onClick={() => ask(true)}>Start all games over</button>}
+    <button class="quiet" disabled={look === 'busy' || look === 'new'} onClick={seek}>{look === 'busy' ? 'Checking...' : look === 'new' ? 'Updating...' : newer.ready ? 'Update to the new version' : 'Check for updates'}</button>
+    <p class="small" role="status" hidden={look !== 'latest' && look !== 'failed'}>{look === 'latest' ? 'You have the newest version.' : look === 'failed' ? "Couldn't check for updates. Try again in a few minutes, with a connection." : ''}</p>
     <p class="small">Progress is saved on this device. Version {pack.version}</p>
   </Sheet>;
 }

@@ -40,7 +40,7 @@ Every push to `main` is tested, built and put on GitHub Pages at https://cjmckee
 - `src/art.ts`: every drawing. `src/feel.ts`: sounds and vibration.
 - `src/ui/`: the screens. `Play.tsx` turns taps, swipes and drags into moves.
 - `src/save.ts`: progress, kept in the browser.
-- `src/offline/`: keeping the game on the phone. A new version takes over the next time the game opens.
+- `src/offline/`: keeping the game on the phone. A new version is fetched in the background. It takes over the next time the game opens, or when the player presses Update on the banner or in Settings.
 
 The `CLIMB` list at the top of each game says what every level is made of. `src/games/picks.ts` says which of a level's possible boards to use, and `npm run tune` writes it.
 
