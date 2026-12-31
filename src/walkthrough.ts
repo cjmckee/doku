@@ -25,9 +25,9 @@ export const WALKS: Record<GameId, Walk> = {
     { look: 6, say: 'Three flowers are hidden here, and the bees know where. Tap the pink bee.' },
     { look: 9, focus: 6, say: "Pink is exactly 2 steps away, so it's in one of the outlined squares. Tap the yellow bee to narrow it down." },
     { put: { x: 3, v: 0 }, focus: 6, gone: [1, 11, 14], clues: [9], say: "The yellow bee's closest flower is 2 steps away, so pink has to be farther from it. That rules out three squares. Plant pink in the last one." },
-    { put: { x: 12, v: 1 }, focus: 9, gone: [1, 11, 14], clues: [6], say: 'Now yellow, 2 steps from its own bee. Three squares are too close to the pink bee, so plant it in the one that\'s left.' },
+    { put: { x: 12, v: 1 }, focus: 9, gone: [1, 11, 14], clues: [6], say: 'Now pick yellow from the tray. It\'s 2 steps from its own bee, and three squares are too close to the pink bee. Plant it in the one that\'s left.' },
     { look: 4, say: 'Each square takes the color of its closest flower, so a happy bee sits on its own color. One to go: tap the blue bee.' },
-    { put: { x: 0, v: 2 }, focus: 4, gone: [5, 8], clues: [9], say: 'Blue is 1 step away. Two of those squares are too close to the yellow bee. You know where it goes!' },
+    { put: { x: 0, v: 2 }, focus: 4, gone: [5, 8], clues: [9], say: 'Blue is 1 step away. Two of those squares are too close to the yellow bee. Pick blue. You know where it goes!' },
   ] },
   pot: { p: pot, done: 'Six baskets, six lines. Real levels work just like this.', steps: [
     { arrow: 0, say: 'Every row and column holds one basket from the list below. Tap the arrow beside the top row.' },

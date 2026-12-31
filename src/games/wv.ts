@@ -139,18 +139,18 @@ export const fixed = (p: WvLevel, x: number) => isHole(p, x) || same(p, x);
 export const colorAt = (p: WvLevel, b: number[], x: number) => isHole(p, x) ? -1 : same(p, x) || b[x] === ROW ? p.R[x / p.n | 0] : b[x] === COL ? p.C[x % p.n] : -1;
 /** The squares of the patch that a square is in. Empty while its ribbon isn't chosen. */
 export function patch(p: WvLevel, b: number[], x: number): number[] { const c = colorAt(p, b, x); return c < 0 ? [] : flood(p.n, x, z => colorAt(p, b, z) === c); }
-/** 1 the number is right, -1 it can't be, 0 not yet. */
+/** 1 the patch has that many squares now, -1 it never can, 0 not yet. Squares still to choose beside a finished patch don't hold it back, because counting is easier to follow. */
 export function mood(p: WvLevel, b: number[], q: Patch): number {
   const c = colorAt(p, b, q.p); if (c < 0) return 0;
   const o = shows(p, b), now = patch(p, b, q.p).length, most = flood(p.n, q.p, z => !!(o[z] >> c & 1)).length;
   if (most < q.v) return -1; if (q.more) return now >= q.v ? 1 : 0;
-  return now > q.v ? -1 : now === q.v && most === now ? 1 : 0;
+  return now > q.v ? -1 : now === q.v ? 1 : 0;
 }
 /** The same for the total at the end of a ribbon. */
 export function endMood(p: WvLevel, b: number[], l: number): number {
   const v = p.ends?.[l] ?? -1; if (v < 0) return 0;
   const c = 1 << (l < p.n ? p.R[l] : p.C[l - p.n]), o = shows(p, b), L = lineOf(p.n, l), sure = L.filter(x => o[x] === c).length, most = L.filter(x => o[x] & c).length;
-  return sure > v || most < v ? -1 : sure === v && most === v ? 1 : 0;
+  return sure > v || most < v ? -1 : sure === v ? 1 : 0;
 }
 /** And for a pair of buttons. */
 export function pairMood(p: WvLevel, b: number[], i: number): number {

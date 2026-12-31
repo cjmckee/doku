@@ -59,16 +59,16 @@ export function Baskets({ p, b, line = -1 }: { p: pot.PotLevel; b: number[]; lin
   const taken = pot.usedBaskets(p, b), fit = line >= 0 ? pot.basketsFor(p, b, line) : [];
   return <div class={`baskets n${p.n}${p.baskets.length > 2 * p.n ? ' more' : ''}`}>{p.baskets.map((t, i) => {
     const used = taken.includes(i), off = line >= 0 ? !fit.includes(i) : used;
-    return <div key={i} role="img" class={`basket${off ? ' off' : ''}${used ? ' used' : ''}${line >= 0 && !off ? ' fit' : ''}`} aria-label={`Basket: ${t.map(f => pot.FRUIT[f] ?? 'any fruit').join(', ')}${used ? ', used' : ''}`}>{t.map((f, j) => <Art key={j} s={art.svg(art.fruit(f, false))} />)}</div>;
+    return <div key={i} role="img" class={`basket${off ? ' off' : ''}${used ? ' used' : ''}${line >= 0 && !off ? ' fit' : ''}`} aria-label={`Basket: ${t.map(f => pot.FRUIT[f] ?? 'any fruit').join(', ')}${used ? ', used' : ''}`}><Art s={art.basket(t, p.n, i)} /></div>;
   })}</div>;
 }
 
 function Ribbons(v: View & { p: wv.WvLevel }) {
   const { p, b } = v, { n } = p;
-  const end = (l: number) => { const row = l < n, c = row ? p.R[l] : p.C[l - n], t = p.ends?.[l] ?? -1, m = wv.endMood(p, b, l), cls = `rib ${row ? 'row' : 'col'}${v.line === l ? ' look' : ''}${m < 0 ? ' sad' : ''}`; return t < 0 ? <Art key={'l' + l} class={cls} s={p.ends ? art.total(c, row, t, 0) : art.ribbonEnd(c, row)} /> : <span key={'l' + l} role="img" class={cls} aria-label={`${row ? 'Row' : 'Column'} ${(row ? l : l - n) + 1}: ${t} ${wv.RIBBONS[c]}${m < 0 ? ", can't be right" : ''}`}><Art s={art.total(c, row, t, m)} /></span>; };
+  const end = (l: number) => { const row = l < n, c = row ? p.R[l] : p.C[l - n], t = p.ends?.[l] ?? -1, m = wv.endMood(p, b, l), cls = `rib ${row ? 'row' : 'col'}${v.line === l ? ' look' : ''}${m < 0 ? ' sad' : ''}`; return t < 0 ? <Art key={'l' + l} class={cls} s={p.ends ? art.total(c, row, t, 0) : art.ribbonEnd(c, row)} /> : <span key={'l' + l} role="img" class={cls} aria-label={`${row ? 'Row' : 'Column'} ${(row ? l : l - n) + 1}: ${t} ${wv.RIBBONS[c]}${m < 0 ? ", can't be right" : m > 0 ? ', right' : ''}`}><Art s={art.total(c, row, t, m)} /></span>; };
   return <><span key="corner" />{range(n).map(c => end(n + c))}{range(n).flatMap(r => [end(r), ...range(n).map(c => {
     const x = r * n + c, q = p.clues.find(t => t.p === x), pair = p.pairs?.findIndex(t => t.includes(x)) ?? -1, fixed = wv.same(p, x), s = fixed ? wv.ROW : b[x], m = q ? wv.mood(p, b, q) : pair >= 0 ? wv.pairMood(p, b, pair) : 0;
     if (wv.hole(p, x)) return <button key={x} data-x={x} class="c hole" style={wave(n, x)} aria-label="hole"><Art s={art.svg(art.hole)} /></button>;
-    return <button key={x} data-x={x} style={wave(n, x)} class={`c${m < 0 ? ' sad' : ''}${marks(v, x)}`} aria-label={`${fixed ? `both ribbons ${wv.RIBBONS[p.R[r]]}` : `${wv.RIBBONS[p.R[r]]} row, ${wv.RIBBONS[p.C[c]]} column: ${s ? (s === wv.ROW ? 'row' : 'column') + ' on top' : 'not chosen'}`}${q ? `, patch of ${q.v}${q.more ? ' or more' : ''}` : pair >= 0 ? `, ${wv.BUTTONS[pair]}` : ''}`}><Art key={'s' + s} s={art.svg(art.crossing(p.R[r], p.C[c], s, pair >= 0 ? -1 - pair : q?.v, m, q?.more))} /></button>;
+    return <button key={x} data-x={x} style={wave(n, x)} class={`c${m < 0 ? ' sad' : ''}${marks(v, x)}`} aria-label={`${fixed ? `both ribbons ${wv.RIBBONS[p.R[r]]}` : `${wv.RIBBONS[p.R[r]]} row, ${wv.RIBBONS[p.C[c]]} column: ${s ? (s === wv.ROW ? 'row' : 'column') + ' on top' : 'not chosen'}`}${q ? `, patch of ${q.v}${q.more ? ' or more' : ''}` : pair >= 0 ? `, ${wv.BUTTONS[pair]}` : ''}${m > 0 ? ', right' : m < 0 ? ", can't be right" : ''}`}><Art key={'s' + s} s={art.svg(art.crossing(p.R[r], p.C[c], s, pair >= 0 ? -1 - pair : q?.v, m, q?.more))} /></button>;
   })])}</>;
 }
