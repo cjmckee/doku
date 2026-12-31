@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as art from '../art.ts';
 import { feel } from '../feel.ts';
 import * as bee from '../games/bee.ts';
@@ -130,7 +130,8 @@ export function Play({ id }: { id: GameId }) {
     else { d.x = +t.dataset.x!; d.v = s.b[d.x]; if (id === 'pot') { tap(d.x); if (step) return; d.v = s.b[d.x]; d.moved = true; if (pot.fixed(s.p as pot.PotLevel, d.x)) return; } }
     drag.current = d;
   };
-  useEffect(() => {
+  // before the page is painted, so that a quick tap never meets the listeners of the step before
+  useLayoutEffect(() => {
     const change = (d: Drag, x: number, v: number) => { if (step) { if (step.put?.x === x && step.put.v === v) walk(x, v); return; } if (!d.kept && id !== 'pot') { mark(); d.kept = true; } const before = [...s.b]; put(x, v); settle(before, id === 'wv' ? 'flip' : v === bee.CROSS || v < 0 ? 'tick' : 'plant'); };
     const move = (e: PointerEvent) => {
       const d = drag.current; if (!d || s.won) return;
