@@ -2,9 +2,9 @@ import { range } from './games/common.ts';
 import type { Bee } from './games/bee.ts';
 
 // Everything is drawn here, as SVG text on a 100 by 100 square.
-const INK = '#1c2333', RED = '#d6202f', GREEN = '#15803d';
-/** Behind a number in Overlap: white, red when it can't be right, and green with a ring when it is. */
-const disc = (x: number, y: number, r: number, mood: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${mood < 0 ? RED : mood > 0 ? GREEN : '#fff'}"${mood > 0 ? ' stroke="#fff" stroke-width="4"' : ''}/>`;
+const INK = '#1c2333', RED = '#d6202f', GREEN = '#b5f0bb', LEAF = '#1d5c38';
+/** Behind a number in Overlap: white, red when it can't be right, and soft green with a ring when it is. */
+const disc = (x: number, y: number, r: number, mood: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${mood < 0 ? RED : mood > 0 ? GREEN : '#fff'}"${mood > 0 ? ' stroke="#5cb878" stroke-width="4"' : ''}/>`;
 export const svg = (s: string, box = '0 0 100 100') => `<svg viewBox="${box}" aria-hidden="true">${s}</svg>`;
 const num = (x: number, y: number, size: number, fill: string, t: string | number) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="600" font-size="${size}" fill="${fill}">${t}</text>`;
 
@@ -71,11 +71,11 @@ export const crossing = (r: number, c: number, st: number, v: number | undefined
   const row = strip(r, !st), col = upright(strip(c, !st)), shade = `<path d="M10 90h80v6H10z" fill="${INK}" opacity=".22"/>`;
   const a = st === 1 ? col + shade + row : st === 2 ? row + upright(shade) + col
     : `${col}<path d="M-2 10H92L10 90H-2z" fill="${RIBBON[r][2]}"/><path d="M-2 15h88M-2 85h16" stroke="${RIBBON[r][1]}" stroke-opacity=".5" stroke-width="3" stroke-dasharray="9 6"/><path d="M12 88L88 12" stroke="#272b80" stroke-opacity=".55" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/>`;
-  return a + (v ? `${disc(50, 50, 27, mood)}${v < 0 ? `<g fill="${mood ? '#fff' : '#d6206a'}">${BUTTON[-1 - v]}</g>` : num(50, more ? 61 : 63, more ? 31 : 38, mood ? '#fff' : INK, v + (more ? '+' : ''))}` : '');
+  return a + (v ? `${disc(50, 50, 27, mood)}${v < 0 ? `<g fill="${mood < 0 ? '#fff' : mood > 0 ? LEAF : '#d6206a'}">${BUTTON[-1 - v]}</g>` : num(50, more ? 61 : 63, more ? 31 : 38, mood < 0 ? '#fff' : mood > 0 ? LEAF : INK, v + (more ? '+' : ''))}` : '');
 };
 export const hole = `<rect x="8" y="8" width="84" height="84" rx="20" fill="#1a1d5c"/><rect x="14" y="14" width="72" height="72" rx="15" fill="none" stroke="#8d92e8" stroke-width="3" stroke-dasharray="8 7"/>`;
 /** The end of a ribbon that has a total on it. */
-export const total = (c: number, row: boolean, v: number, mood: number) => { const at = row ? [35, 50] : [50, 35]; return svg(`<path d="${row ? 'M60 10H20q-24 40 0 80h40z' : 'M10 60V20q40-24 80 0v40z'}" fill="${RIBBON[c][0]}"/>${v < 0 ? '' : `${disc(at[0], at[1], 25, mood)}${num(at[0], at[1] + 13, 38, mood ? '#fff' : INK, v)}`}`, row ? '0 0 60 100' : '0 0 100 60'); };
+export const total = (c: number, row: boolean, v: number, mood: number) => { const at = row ? [35, 50] : [50, 35]; return svg(`<path d="${row ? 'M60 10H20q-24 40 0 80h40z' : 'M10 60V20q40-24 80 0v40z'}" fill="${RIBBON[c][0]}"/>${v < 0 ? '' : `${disc(at[0], at[1], 25, mood)}${num(at[0], at[1] + 13, 38, mood < 0 ? '#fff' : mood > 0 ? LEAF : INK, v)}`}`, row ? '0 0 60 100' : '0 0 100 60'); };
 export const ribbonEnd = (c: number, row: boolean) => row ? svg(`<path d="M40 10H18q-24 40 0 80h22z" fill="${RIBBON[c][0]}"/>`, '0 0 40 100') : svg(`<path d="M10 40V18q40-24 80 0v22z" fill="${RIBBON[c][0]}"/>`, '0 0 100 40');
 /** Six colors of paper for the end of a level. */
 export const PAPER = ['#ff5d8f', '#ffc21a', '#23b5a5', '#5a8dff', '#fff', '#ff8a1f'];
