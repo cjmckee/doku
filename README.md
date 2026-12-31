@@ -22,6 +22,7 @@ Every push to `main` is tested, built and put on GitHub Pages at https://cjmckee
 ## Where things are
 
 - `src/games/`: the rules, level makers and hints. No browser code.
+- `src/walkthrough.ts`: level 0 of each game, solved together step by step. New players start there.
 - `src/lessons.ts`: the short lessons, and when each one first appears.
 - `src/art.ts`: every drawing. `src/feel.ts`: sounds and vibration.
 - `src/ui/`: the screens. `Play.tsx` turns taps, swipes and drags into moves.

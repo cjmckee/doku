@@ -52,6 +52,9 @@ button:disabled{cursor:default}
 .won .c{animation:hop .6s both;animation-delay:var(--w)}
 .say{min-height:2.8em;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;padding:0 6px;text-wrap:balance}
 .tip{background:#fff;color:var(--ink);border-radius:14px;padding:4px 12px}
+.walk{min-height:6em;font-size:17px;padding:8px 14px;animation:step .3s}.no{animation:shake .35s}
+.guide .dots{align-items:center;gap:6px}.guide .dots i{background:#fff5}.guide .dots .past{background:#fff}.guide .dots .on{background:var(--pop);width:18px}
+.zero{border-radius:16px;background:var(--deep);color:#fff;padding:12px 18px;display:flex;align-items:baseline;gap:12px;text-align:left;font:600 16px Nunito,sans-serif}.zero b{font:600 20px Fredoka,sans-serif}.zero.here{box-shadow:0 0 0 3px var(--ground),0 0 0 6px #fff}
 .tray{display:flex;gap:6px;justify-content:center;touch-action:none}
 .tray button{flex:1;max-width:66px;aspect-ratio:1;border-radius:18px;background:var(--deep);padding:4px;position:relative;touch-action:none;transition:transform .15s,background .15s}
 .tray [aria-pressed=true]{background:#fff;color:var(--ink);transform:translateY(-4px)}
@@ -91,6 +94,7 @@ button:disabled{cursor:default}
 
 @media(max-height:660px){.play{gap:6px}.fingers{gap:6px}.tray button{max-width:52px;border-radius:15px}.say{font-size:15px}.n4 .art{width:23px}.tools button{min-height:44px}.trophy{width:80px}}
 @media(max-height:500px) and (orientation:landscape){.home{height:auto}}
+@keyframes step{from{transform:translateY(10px);opacity:0}}
 @keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.15)}}
 @keyframes shake{20%,60%{transform:translateX(-6%) rotate(-4deg)}40%,80%{transform:translateX(6%) rotate(4deg)}}
 @keyframes nudge{50%{transform:scale(1.07)}}

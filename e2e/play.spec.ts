@@ -3,15 +3,18 @@ import * as bee from '../src/games/bee.ts';
 import * as pot from '../src/games/pot.ts';
 import * as wv from '../src/games/wv.ts';
 import { LESSONS } from '../src/lessons.ts';
+import { WALKS } from '../src/walkthrough.ts';
 
 const ALL = LESSONS.map(t => t.id), KEY = 'doku-save';
+/** What pulses never holds still, and Playwright would wait for that. */
+const NOW = { force: true };
 const cell = (page: Page, x: number) => page.locator(`.stage [data-x="${x}"]`);
 const tool = (page: Page, t: number) => page.locator(`.tray [data-t="${t}"]`);
 const saved = (page: Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k)!), KEY);
 /** Opens a game at a level, with every lesson seen unless told otherwise. */
 async function open(page: Page, id: string, level = 1, seen = ALL) {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(([k, s]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, s); }, [KEY, JSON.stringify({ v: 1, seen, games: { [id]: { at: level, done: Array(level - 1).fill(1) } } })] as const);
+  await page.addInitScript(([k, s]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, s); }, [KEY, JSON.stringify({ v: 1, seen, games: { [id]: { at: level, done: Array(level - 1).fill(1), intro: true } } })] as const);
   await page.goto('./#' + id); await expect(page.locator('.stage .board')).toBeVisible(); return errors;
 }
 async function drag(page: Page, cells: import('@playwright/test').Locator[]) {
@@ -67,8 +70,23 @@ test('lessons show once, when a level first needs them', async ({ page }) => {
   await page.reload(); await expect(page.locator('.stage .board')).toBeVisible(); await expect(box).toHaveCount(0);
   await page.getByRole('button', { name: 'How to play' }).click(); await expect(box).toContainText('Bees count steps');
 });
+for (const id of ['bee', 'pot', 'wv'] as const) test(`${id}: a new player is walked through level 0, then starts level 1`, async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); await page.goto('./'); await page.locator('a.' + id).click(); const { p, steps } = WALKS[id], box = page.getByRole('dialog');
+  await expect(box).toBeVisible(); for (let i = 0; i < 5 && await box.count(); i++) await page.locator('.sheet .big').click(); await expect(page.locator('.lv')).toContainText('Level 0');
+  for (const s of steps) {
+    await expect(page.locator('.say')).toHaveText(s.say); expect(await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.querySelector('.tools')!.getBoundingClientRect().bottom <= innerHeight, document.querySelector('.board')!.getBoundingClientRect().width > 180])).toEqual([0, true, true]);
+    if (s.look !== undefined) await cell(page, s.look).click(NOW); else if (s.arrow !== undefined) await page.locator(`[data-l="${s.arrow}"]`).click(NOW); else if (!s.put) await page.getByRole('button', { name: 'Continue' }).click();
+    else {
+      const { x, v } = s.put, before = await cell(page, x).getAttribute('aria-label'), other = Array.from(p.sol.keys()).find(y => y !== x && !(id === 'bee' && bee.beeAt(p as bee.BeeLevel, y)))!;
+      await cell(page, other).click(); await expect(page.locator('.say')).toHaveText('Try the glowing square.'); expect(await cell(page, x).getAttribute('aria-label')).toBe(before);
+      if (id === 'pot') await tool(page, v).click(); for (let i = 0; i < (id === 'wv' ? v : 1); i++) await cell(page, x).click(NOW);
+    }
+  }
+  await expect(box).toContainText('You solved it!'); await page.getByRole('button', { name: 'Start level 1' }).click(); await expect(page.locator('.lv')).toContainText('Level 1'); await expect(box).toHaveCount(0);
+  await page.locator('.lv').click(); await page.locator('.zero').click(); await expect(page.locator('.lv')).toContainText('Level 0'); await page.getByRole('button', { name: 'Skip' }).click(); await expect(page.locator('.lv')).toContainText('Level 1'); expect(errors).toEqual([]);
+});
 test('a half-finished board is still there later, and back goes home', async ({ page }) => {
-  await page.goto('./'); await page.locator('a.wv').click(); for (let i = 0; i < 5 && await page.getByRole('dialog').count(); i++) await page.locator('.sheet .big').click();
+  await open(page, 'wv'); await page.goto('./?home'); await page.locator('a.wv').click();
   const p = wv.gen(1), x = p.sol.findIndex((_, i) => !wv.same(p, i)); await cell(page, x).click(); await page.goBack(); await expect(page.locator('.home')).toBeVisible();
   await page.reload(); await page.locator('a.wv').click(); await expect(cell(page, x)).toHaveAttribute('aria-label', /row on top/);
   await page.locator('.lv').click(); await expect(page.locator('.levels')).toBeVisible(); await page.getByRole('button', { name: 'Level 1', exact: false }).first().click(); await expect(page.locator('.play')).toBeVisible();

@@ -7,7 +7,8 @@ import { level, NAME, RULES, type AnyLevel } from '../games/index.ts';
 import * as pot from '../games/pot.ts';
 import * as wv from '../games/wv.ts';
 import { lessonsFor, type Lesson } from '../lessons.ts';
-import { finish, keep, save } from '../save.ts';
+import { finish, keep, save, unlocked } from '../save.ts';
+import { WALKS, type Step } from '../walkthrough.ts';
 import { back, go } from './App.tsx';
 import { Art, Sheet } from './bits.tsx';
 import { Baskets, Board } from './Board.tsx';
@@ -18,12 +19,12 @@ const ALMOST: Record<GameId, string> = { bee: "Some bees aren't happy yet. Tap o
 const CHEERS = ['Lovely!', 'Nicely done!', "That's it!", 'Beautiful!'];
 
 /** One game being played. It changes in place and the page is drawn again after every move. */
-interface Table { l: number; p: AnyLevel; b: number[]; undo: number[][]; tool: number; focus: number; line: number; last: number; hint: Hint | null; hinted: boolean; say: string; won: boolean; sheet: boolean; lessons: Lesson[]; help: boolean }
+interface Table { l: number; p: AnyLevel; b: number[]; undo: number[][]; tool: number; focus: number; line: number; last: number; hint: Hint | null; hinted: boolean; say: string; won: boolean; sheet: boolean; lessons: Lesson[]; help: boolean; /** Where the walkthrough is, in level 0. */ step: number; nudge: number }
 interface Drag { from: 'tray' | 'board'; x: number; v: number; sx: number; sy: number; moved: boolean; kept: boolean; along?: 'row' | 'col' }
 
 function deal(id: GameId, l: number): Table {
-  const p = level(id, l), kept = save.games[id].open[l], b = kept && RULES[id].fits(p, kept.b) ? [...kept.b] : RULES[id].blank(p);
-  return { l, p, b, undo: [], tool: 0, focus: -1, line: -1, last: -1, hint: null, hinted: !!kept?.h, say: '', won: false, sheet: false, lessons: lessonsFor(id, p, l).filter(t => !save.seen.includes(t.id)), help: false };
+  const p = l ? level(id, l) : WALKS[id].p, kept = save.games[id].open[l], b = kept && RULES[id].fits(p, kept.b) ? [...kept.b] : RULES[id].blank(p);
+  return { l, p, b, undo: [], tool: 0, focus: -1, line: -1, last: -1, hint: null, hinted: !!kept?.h, say: '', won: false, sheet: false, lessons: lessonsFor(id, p, l).filter(t => !save.seen.includes(t.id)), help: false, step: 0, nudge: 0 };
 }
 
 export function Play({ id }: { id: GameId }) {
@@ -31,6 +32,9 @@ export function Play({ id }: { id: GameId }) {
   const [lift, setLift] = useState(-1);
   ref.current ??= deal(id, save.games[id].at);
   const s = ref.current, R = RULES[id], g = save.games[id], draw = () => tick(n => n + 1);
+
+  /** The step of the walkthrough, in level 0. */
+  const step: Step | undefined = s.l === 0 && !s.won ? WALKS[id].steps[s.step] : undefined;
 
   const begin = (l: number) => { g.at = l; keep(); clearTimeout(timer.current); ref.current = deal(id, l); draw(); };
   // makes the next level while nobody is waiting for it
@@ -62,9 +66,26 @@ export function Play({ id }: { id: GameId }) {
   };
   const unhappy = (b: number[]) => id === 'bee' ? (s.p as bee.BeeLevel).clues.filter(q => bee.mood(s.p as bee.BeeLevel, b, q) < 0).length : id === 'pot' ? pot.lineState(s.p as pot.PotLevel, b).filter(v => v < 0).length : (s.p as wv.WvLevel).clues.filter(q => wv.mood(s.p as wv.WvLevel, b, q) < 0).length;
 
+  // ---- level 0: only the move that the step asks for counts
+  const onward = () => { s.step++; s.say = ''; draw(); };
+  const nudge = (say = '') => { s.say = say; s.nudge++; feel('wrong'); draw(); };
+  /** Makes the move if it's the right one. */
+  const walk = (x: number, v: number) => {
+    const w = step!.put;
+    if (!w || x !== w.x) return nudge(w ? 'Try the glowing square.' : '');
+    // a crossing may pass through the other ribbon on its way to the right one
+    if (v !== w.v && id !== 'wv') return nudge(id === 'pot' ? 'That fruit isn\'t what the lit-up basket still needs.' : `Pick ${bee.COLORS[w.v]} from the tray first.`);
+    put(x, v); if (v !== w.v) { feel('flip'); return draw(); }
+    if (id === 'bee') next(s.p as bee.BeeLevel);
+    if (R.solved(s.p, s.b)) { s.won = true; finish(g, 0, true); keep(); feel('win'); draw(); timer.current = window.setTimeout(() => { s.sheet = true; draw(); }, 1300); return; }
+    feel(id === 'pot' ? 'line' : id === 'wv' ? 'flip' : 'plant'); onward();
+  };
+
   // ---- what a tap on a square does
   const tap = (x: number) => {
-    if (s.won) return; const before = [...s.b];
+    if (s.won) return;
+    if (step) { if (step.look === x) { feel('look'); return onward(); } return walk(x, id === 'wv' ? (s.b[x] + 1) % 3 : s.tool); }
+ const before = [...s.b];
     if (id === 'bee') {
       const p = s.p as bee.BeeLevel, q = bee.beeAt(p, x), v = s.b[x];
       if (q) { s.focus = s.focus === x ? -1 : x; s.hint = null; s.say = s.focus < 0 ? '' : bee.says(q); feel('look'); return draw(); }
@@ -86,7 +107,8 @@ export function Play({ id }: { id: GameId }) {
   /** Moves on to the next flower that isn't planted yet. */
   const next = (p: bee.BeeLevel) => { const c = range(p.k).map(i => (s.tool + i) % p.k).find(i => !s.b.includes(i)); if (c !== undefined) s.tool = c; };
   const lineTap = (l: number) => {
-    if (s.won) return; s.line = s.line === l ? -1 : l; s.hint = null; feel('look');
+    if (s.won) return; if (step) { if (step.arrow !== l) return nudge(); feel('look'); return onward(); }
+    s.line = s.line === l ? -1 : l; s.hint = null; feel('look');
     const p = s.p as pot.PotLevel, m = s.line < 0 ? 0 : pot.basketsFor(p, s.b, l).length, name = pot.lineName(p.n, l), Name = name[0].toUpperCase() + name.slice(1);
     s.say = s.line < 0 ? '' : pot.lineState(p, s.b)[l] > 0 ? `${Name} is finished.` : m ? `${m === 1 ? '1 basket still fits' : `${m} baskets still fit`} ${name}.` : `No basket fits ${name}, so something in it is wrong.`;
     draw();
@@ -102,11 +124,11 @@ export function Play({ id }: { id: GameId }) {
     t.releasePointerCapture?.(e.pointerId);
     const d: Drag = { from: 'board', x: -1, v: -1, sx: e.clientX, sy: e.clientY, moved: false, kept: false };
     if (t.dataset.t) { s.tool = +t.dataset.t; d.from = 'tray'; d.v = s.tool; feel('look'); draw(); }
-    else { d.x = +t.dataset.x!; d.v = s.b[d.x]; if (id === 'pot') { tap(d.x); d.v = s.b[d.x]; d.moved = true; if ((s.p as pot.PotLevel).given[d.x] >= 0) return; } }
+    else { d.x = +t.dataset.x!; d.v = s.b[d.x]; if (id === 'pot') { tap(d.x); if (step) return; d.v = s.b[d.x]; d.moved = true; if ((s.p as pot.PotLevel).given[d.x] >= 0) return; } }
     drag.current = d;
   };
   useEffect(() => {
-    const change = (d: Drag, x: number, v: number) => { if (!d.kept && id !== 'pot') { mark(); d.kept = true; } const before = [...s.b]; put(x, v); settle(before, id === 'wv' ? 'flip' : v === bee.CROSS || v < 0 ? 'tick' : 'plant'); };
+    const change = (d: Drag, x: number, v: number) => { if (step) { if (step.put?.x === x && step.put.v === v) walk(x, v); return; } if (!d.kept && id !== 'pot') { mark(); d.kept = true; } const before = [...s.b]; put(x, v); settle(before, id === 'wv' ? 'flip' : v === bee.CROSS || v < 0 ? 'tick' : 'plant'); };
     const move = (e: PointerEvent) => {
       const d = drag.current; if (!d || s.won) return;
       const piece = d.from === 'tray' ? d.v !== bee.CROSS && d.v >= 0 : id === 'bee' && d.v >= 0 && d.v !== bee.CROSS;
@@ -137,6 +159,7 @@ export function Play({ id }: { id: GameId }) {
       if (!d.moved) { if (d.from === 'board' && cellAt(e) === d.x) tap(d.x); return; }
       const piece = d.v >= 0 && !(id === 'bee' && d.v === bee.CROSS) && (d.from === 'tray' || id === 'bee'); if (!piece) return;
       const x = cellAt(e), before = [...s.b];
+      if (step) { if (x >= 0 && d.from === 'tray') walk(x, d.v); return; }
       // a flower dragged off the board goes back to the tray
       if (x < 0) { if (d.from === 'board' && !(e.target as Element).closest?.('.board')) { mark(); put(d.x, bee.EMPTY); settle(before, 'lift'); } return; }
       if (s.b[x] === d.v || isBee(x) || id === 'pot' && (s.p as pot.PotLevel).given[x] >= 0) return;
@@ -167,23 +190,27 @@ export function Play({ id }: { id: GameId }) {
   return <main class={'play ' + id}>
     <header class="bar"><button class="round" aria-label="All games" onClick={() => back()}><Art s={art.ICON.back} /></button>
       <button class="lv" aria-label={`${NAME[id]}, level ${s.l}. See all levels`} onClick={() => go(id + '-levels')}><span>{NAME[id]}</span><b>Level {s.l}</b></button>
-      <button class="round" aria-label="How to play" onClick={() => { s.lessons = lessonsFor(id, s.p, s.l); s.help = true; draw(); }}><Art s={art.ICON.help} /></button></header>
+      <button class="round" aria-label="How to play" onClick={() => { s.lessons = lessonsFor(id, s.p, s.l || 1); s.help = true; draw(); }}><Art s={art.ICON.help} /></button></header>
     <div class="fingers" onPointerDown={down} onClick={click} onContextMenu={e => e.preventDefault()}>
-      <div class="stage"><Board id={id} p={s.p} b={s.b} focus={s.focus} line={s.line} cells={s.hint?.cells} clues={s.hint?.clues} last={s.last} won={s.won} /></div>
-      <p class={'say' + (s.hint ? ' tip' : '')} role="status">{s.won ? CHEERS[s.l % CHEERS.length] : s.say || GOAL[id]}</p>
-      {id === 'pot' && <Baskets p={s.p as pot.PotLevel} b={s.b} line={s.line} />}
+      <div class="stage"><Board id={id} p={s.p} b={s.b} focus={step ? step.focus : s.focus} line={step ? step.line : s.line} cells={step ? step.cells ?? (step.put && [step.put.x]) : s.hint?.cells} clues={step ? step.look !== undefined ? [step.look] : step.clues : s.hint?.clues} gone={step?.gone} arrow={step?.arrow} last={s.last} won={s.won} /></div>
+      <p key={step ? `${s.step}-${s.nudge}` : 'say'} class={'say' + (s.hint || step ? ' tip' : '') + (step ? s.say ? ' walk no' : ' walk' : '')} role="status">{step ? s.say || step.say : s.won ? CHEERS[s.l % CHEERS.length] : s.say || GOAL[id]}</p>
+      {id === 'pot' && <Baskets p={s.p as pot.PotLevel} b={s.b} line={step ? step.line : s.line} />}
       {tray.length > 0 && <div class="tray">{tray.map(t => <button key={t} data-t={t} class={id === 'bee' && t !== bee.CROSS && s.b.includes(t) ? 'used' : ''} aria-pressed={s.tool === t} aria-label={toolName(t)}><Art s={toolArt(t)} /></button>)}</div>}
     </div>
-    <div class="tools"><button onClick={undo} disabled={s.won || !s.undo.length}><Art s={art.ICON.undo} />Undo</button><button onClick={again} disabled={s.won}><Art s={art.ICON.again} />Restart</button><button class={s.hint ? 'on' : ''} onClick={hint} disabled={s.won}><Art s={art.ICON.hint} />{s.hint?.button ?? 'Hint'}</button></div>
+    {s.l === 0 ? <div class="tools guide"><button disabled={s.won} onClick={() => { finish(g, 0, true); begin(unlocked(g)); }}>Skip</button><span class="dots" aria-label={`Step ${s.step + 1} of ${WALKS[id].steps.length}`}>{WALKS[id].steps.map((_, i) => <i key={i} class={s.won || i < s.step ? 'past' : i === s.step ? 'on' : ''} />)}</span>
+      {step && !step.put && step.look === undefined && step.arrow === undefined ? <button class="on" onClick={() => { feel('look'); onward(); }}>Continue</button> : <span />}</div>
+    : <div class="tools"><button onClick={undo} disabled={s.won || !s.undo.length}><Art s={art.ICON.undo} />Undo</button><button onClick={again} disabled={s.won}><Art s={art.ICON.again} />Restart</button><button class={s.hint ? 'on' : ''} onClick={hint} disabled={s.won}><Art s={art.ICON.hint} />{s.hint?.button ?? 'Hint'}</button></div>}
     <div class="ghost" ref={ghost} hidden={lift < 0} aria-hidden="true">{lift >= 0 && <Art s={toolArt(lift)} />}</div>
     {s.won && <Confetti />}
-    {s.sheet && <Win id={id} l={s.l} clean={!s.hinted} next={() => begin(s.l + 1)} />}
-    {s.lessons.length > 0 && <Lessons all={s.lessons} close={learned} cta={s.help ? 'Back to the puzzle' : "Let's play"} />}
+    {s.sheet && <Win id={id} l={s.l} clean={!s.hinted} next={() => begin(s.l ? s.l + 1 : g.at)} at={g.at} />}
+    {s.lessons.length > 0 && <Lessons all={s.lessons} close={learned} cta={s.help ? 'Back to the puzzle' : s.l ? "Let's play" : 'Solve one together'} walk={s.help && s.l ? () => { learned(); begin(0); } : undefined} />}
   </main>;
 }
 
-function Win({ id, l, clean, next }: { id: GameId; l: number; clean: boolean; next: () => void }) {
+function Win({ id, l, clean, next, at }: { id: GameId; l: number; clean: boolean; next: () => void; at: number }) {
   const pic = id === 'bee' ? art.flower(l % 5) : id === 'pot' ? art.fruit(l % 5) : art.crossing(l % 4, (l + 1) % 4, 1, undefined, 0);
+  if (!l) return <Sheet label="You solved it" class="win"><Art class="trophy" s={art.svg(pic)} /><h2>You solved it!</h2><p>{WALKS[id].done}</p>
+    <button class="big" onClick={next}>{at > 1 ? `Back to level ${at}` : 'Start level 1'}</button><button class="quiet" onClick={() => back()}>All games</button></Sheet>;
   return <Sheet label={`Level ${l} solved`} class="win"><Art class="trophy" s={art.svg(pic)} /><h2>Level {l} solved</h2><p>{clean ? 'And without a single hint.' : 'Try the next one without a hint.'}</p>
     <button class="big" onClick={next}>Next level</button><button class="quiet" onClick={() => back()}>All games</button></Sheet>;
 }
