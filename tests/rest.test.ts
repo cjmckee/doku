@@ -9,9 +9,12 @@ import { finish, fresh, read, unlocked } from '../src/save.ts';
 const last = (id: string) => { const t = LESSONS.find(x => x.id === id)!; return { t, b: t.frames.at(-1)!.b }; };
 test('lessons show boards that follow the rules, and end on a happy one', () => {
   for (const t of LESSONS) for (const f of t.frames) { expect(RULES[t.game].fits(t.p, f.b), t.id).toBe(true); if (t.game === 'wv') f.b.forEach((v, x) => expect(v && wv.same(t.p as wv.WvLevel, x), t.id).toBeFalsy()); }
-  for (const id of ['bee-steps', 'bee-closest', 'bee-plain', 'bee-white']) { const { t, b } = last(id), p = t.p as bee.BeeLevel; expect(bee.solved(p, b), id).toBe(true); }
-  { const { t, b } = last('pot-lines'); expect(pot.solved(t.p as pot.PotLevel, b)).toBe(true); }
-  for (const id of ['wv-patch', 'wv-same']) { const { t, b } = last(id), p = t.p as wv.WvLevel; expect(p.clues.map(q => wv.mood(p, b, q)), id).toEqual(p.clues.map(() => 1)); }
+  for (const id of ['bee-steps', 'bee-closest', 'bee-plain', 'bee-white', 'bee-hedge', 'bee-torn', 'bee-moth']) { const { t, b } = last(id), p = t.p as bee.BeeLevel; expect(bee.solved(p, b), id).toBe(true); }
+  for (const id of ['pot-lines', 'pot-spare', 'pot-gap', 'pot-twins', 'pot-any']) { const { t, b } = last(id); expect(pot.solved(t.p as pot.PotLevel, b)).toBe(true); }
+  for (const id of ['wv-patch', 'wv-same', 'wv-ends', 'wv-holes', 'wv-pairs', 'wv-more']) { const { t, b } = last(id), p = t.p as wv.WvLevel; expect(p.clues.map(q => wv.mood(p, b, q)), id).toEqual(p.clues.map(() => 1)); expect(wv.unhappy(p, b), id).toBe(0); }
+  // each of these shows what goes wrong before it shows what's right
+  for (const id of ['bee-torn', 'bee-moth']) { const { t } = last(id), p = t.p as bee.BeeLevel; expect(t.frames.some(f => bee.mood(p, f.b, p.clues[0]) < 0), id).toBe(true); }
+  for (const id of ['wv-ends', 'wv-pairs']) { const { t } = last(id); expect(t.frames.some(f => wv.unhappy(t.p as wv.WvLevel, f.b) > 0), id).toBe(true); }
 });
 test('the lesson about numberless bees shows an unhappy bee first', () => {
   const t = LESSONS.find(x => x.id === 'bee-plain')!, p = t.p as bee.BeeLevel; expect(bee.mood(p, t.frames[1].b, p.clues[0])).toBe(-1);
@@ -23,4 +26,15 @@ test('saves: progress moves on, and never goes backward', () => {
 test('saves: broken ones are repaired', () => {
   for (const bad of [null, '', '{', '3', '[]', '{"games":{"bee":{"at":"x","done":[7,null],"open":{"1":{"b":"no"}}}}}']) expect(() => read(bad)).not.toThrow();
   expect(read('{"games":{"pot":{"at":99,"done":[1]}}}').games.pot.at).toBe(2);
+});
+test('saves: boards from before the levels were made again are let go, and progress stays', () => {
+  const old = { v: 1, seen: [], games: { bee: { at: 20, done: Array(19).fill(1), open: { 12: { b: [1] }, 20: { b: [1] } } } } };
+  const g = read(JSON.stringify(old)).games.bee; expect(Object.keys(g.open)).toEqual(['12']); expect(g).toMatchObject({ at: 20, done: old.games.bee.done });
+  expect(Object.keys(read(JSON.stringify({ ...old, made: 2 })).games.bee.open)).toEqual(['12', '20']);
+});
+test('Potluck: a mystery fruit never makes a finished line take the wrong basket', () => {
+  const p: pot.PotLevel = { n: 2, f: 3, baskets: [[0, 1], [0, 9], [1, 2], [0, 0]], given: [-1, -1, -1, -1], sol: [0, 1, 0, 2], order: [] };
+  // the top row could be either basket, so neither is used up yet
+  expect(pot.usedBaskets(p, [0, 1, -1, -1])).toEqual([]); expect(pot.basketsFor(p, [0, 1, -1, -1], 1)).toEqual([0, 1, 2, 3]);
+  expect(pot.lineState(p, [0, 1, 0, 2]).every(x => x > 0)).toBe(true);
 });

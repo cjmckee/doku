@@ -6,8 +6,9 @@ async function fill() {
   // the names of the files change with their content, so only the page itself could be an old copy
   const get = async file => { const r = await fetch(file, file == PAGE ? { cache: 'reload' } : {}); if (!r.ok) throw new Error(`${file}: ${r.status}`); return [file, r]; };
   const all = await Promise.all([PAGE, ...FILES].map(get)), page = await all[0][1].clone().text();
-  // while a release is going out, the page can still be the one before. Failing here means trying again later
-  if (!FILES.filter(f => /\.(js|css)$/.test(f)).every(f => page.includes(f))) throw new Error('The page is from another version.');
+  // while a release is going out, the page can still be the one before. Failing here means trying again later.
+  // the page doesn't name the level maker, src/games/maker.ts, because the game's own script starts it
+  if (!FILES.filter(f => /\.(js|css)$/.test(f) && !/\bmaker-/.test(f)).every(f => page.includes(f))) throw new Error('The page is from another version.');
   const cache = await caches.open(CACHE); await Promise.all(all.map(([file, r]) => cache.put(file, r)));
 }
 // other games live at the same address, so only our own files are cleared

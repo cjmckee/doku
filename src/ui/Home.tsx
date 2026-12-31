@@ -25,7 +25,7 @@ export function Home() {
       return <a key={id} class={'band ' + id} href={'#' + id} onClick={e => { e.preventDefault(); feel('look'); go(id); }}>
         <Art class="scene" s={art.svg(SCENE[id], '0 0 320 200')} />
         <span class="name">{NAME[id]}</span><span class="pitch">{PITCH[id]}</span>
-        <span class="how"><b>{solved || g.open[1] ? `Level ${g.at}` : 'Start'}</b>{solved > 0 && <span>{solved} solved{clean ? `, ${clean} without hints` : ''}</span>}</span>
+        <span class="how"><b>{g.at && (solved || g.intro || g.open[1]) ? `Level ${g.at}` : 'Start'}</b>{solved > 0 && <span>{solved} solved{clean ? `, ${clean} without hints` : ''}</span>}</span>
       </a>;
     })}
     {open && <Settings close={() => set(false)} />}

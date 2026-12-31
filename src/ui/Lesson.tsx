@@ -8,13 +8,14 @@ import { Baskets, Board, edge as edgeOf } from './Board.tsx';
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One or more lessons in a row, each with its little board playing by itself. */
-export function Lessons({ all, close, cta }: { all: Lesson[]; close: () => void; cta: string }) {
+export function Lessons({ all, close, cta, walk }: { all: Lesson[]; close: () => void; cta: string; /** Opens level 0. */ walk?: () => void }) {
   const [i, set] = useState(0), t = all[i], last = i === all.length - 1;
   return <Sheet label={t.title} close={close} class="lesson">
     <Demo key={t.id} t={t} />
     <div class="words" aria-live="polite"><h2>{t.title}</h2><p>{t.text}</p></div>
     {all.length > 1 && <div class="dots" aria-label={`${i + 1} of ${all.length}`}>{all.map((_, j) => <i key={j} class={j === i ? 'on' : ''} />)}</div>}
     <div class="pair">{i > 0 && <button class="quiet" onClick={() => set(i - 1)}>Back</button>}<button class="big" onClick={() => last ? close() : set(i + 1)}>{last ? cta : 'Next'}</button></div>
+    {walk && <button class="quiet" onClick={walk}>Solve one together</button>}
   </Sheet>;
 }
 

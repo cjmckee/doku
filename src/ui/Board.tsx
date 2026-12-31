@@ -13,6 +13,7 @@ export interface View {
   /** The bee that was tapped. */ focus?: number;
   /** The row or column that was tapped. */ line?: number;
   /** From a hint: squares that glow, and the bees or numbers to look at. */ cells?: number[]; clues?: number[];
+  /** In level 0: squares that are ruled out, and the arrow to tap. */ gone?: number[]; arrow?: number;
   /** The square that just changed. */ last?: number;
   won?: boolean; /** Only to look at. */ demo?: boolean;
 }
@@ -34,10 +35,10 @@ function Bees(v: View & { p: bee.BeeLevel }) {
   return <>{range(p.n * p.n).map(x => {
     if (bee.hedge(p, x)) return <button key={x} data-x={x} class="c bush" style={wave(p.n, x)} aria-label="hedge"><Art s={art.svg(art.hedge)} /></button>;
     const q = bee.beeAt(p, x), d = at?.d ? bee.dist(p, x, focus) : 0, m = q ? bee.mood(p, b, q) : 0;
-    const reach = !at || x === focus || !at.d ? '' : d === at.d ? ' reach' : (at.far ? d > at.d : d < at.d) ? ' near' : '';
+    const reach = !at || x === focus || !at.d ? '' : v.gone?.includes(x) ? ' near' : d === at.d ? q ? '' : ' reach' : (at.far ? d > at.d : d < at.d) ? ' near' : '';
     return <button key={x} data-x={x} style={wave(p.n, x) + (land[x] >= 0 ? `background:${art.GROUND[land[x]]}` : '')} class={`c${q ? ' hive' : ''}${reach}${x === focus ? ' picked' : ''}${m < 0 ? ' sad' : ''}${marks(v, x)}`}
       aria-label={q ? `${q.c < 0 ? 'White' : bee.COLORS[q.c]}${q.e === undefined ? '' : ` and ${bee.COLORS[q.e]}`} ${q.far ? 'moth' : 'bee'}${q.d ? ', ' + bee.steps(q.d) : ''}${m < 0 ? ', unhappy' : ''}` : b[x] === bee.CROSS ? 'crossed out' : b[x] >= 0 ? bee.COLORS[b[x]] + ' flower' : 'empty'}>
-      {q ? <Art s={art.svg(art.bee(q, m))} /> : b[x] === bee.CROSS ? <Art s={art.svg(art.cross())} /> : b[x] >= 0 ? <Art key={'f' + b[x]} s={art.svg(art.flower(b[x]))} /> : null}
+      {q ? <Art s={art.svg(art.bee(q, m))} /> : v.gone?.includes(x) ? <Art s={art.svg(art.cross(true))} /> : b[x] === bee.CROSS ? <Art s={art.svg(art.cross())} /> : b[x] >= 0 ? <Art key={'f' + b[x]} s={art.svg(art.flower(b[x]))} /> : null}
     </button>;
   })}</>;
 }
@@ -45,7 +46,7 @@ function Bees(v: View & { p: bee.BeeLevel }) {
 const TICK = '<path d="M28 52l16 16 30-34" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>', BANG = '<path d="M50 26v30M50 74v1" stroke="currentColor" stroke-width="13" stroke-linecap="round"/>';
 function Fruit(v: View & { p: pot.PotLevel }) {
   const { p, b, line = -1 } = v, { n } = p, st = pot.lineState(p, b), L = pot.lines(n, p.given), upset = pot.quarrels(p, b);
-  const end = (l: number) => <button key={'l' + l} data-l={l} class={`end ${l < n ? 'row' : 'col'}${line === l ? ' on' : ''}${st[l] > 0 ? ' ok' : st[l] < 0 ? ' bad' : ''}`} aria-label={`${pot.lineName(n, l)}: show the baskets that fit`} aria-pressed={line === l}>
+  const end = (l: number) => <button key={'l' + l} data-l={l} class={`end ${l < n ? 'row' : 'col'}${line === l ? ' on' : ''}${v.arrow === l ? ' look' : ''}${st[l] > 0 ? ' ok' : st[l] < 0 ? ' bad' : ''}`} aria-label={`${pot.lineName(n, l)}: show the baskets that fit`} aria-pressed={line === l}>
     <Art s={art.svg(st[l] > 0 ? TICK : st[l] < 0 ? BANG : l < n ? '<path d="M38 28l26 22-26 22z" fill="currentColor"/>' : '<path d="M28 38l22 26 22-26z" fill="currentColor"/>')} /></button>;
   return <><span key="corner" />{range(n).map(c => end(n + c))}{range(n).flatMap(r => [end(r), ...range(n).map(c => {
     const x = r * n + c, f = b[x], given = p.given[x] >= 0, twin = p.twins?.find(t => t[0] === x);

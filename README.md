@@ -8,6 +8,18 @@ Three small logic puzzles for a phone, with endless levels:
 
 Every level is made on the phone from its number. A solver finishes each one step by step without guessing before anyone sees it, so there is always exactly one answer and a way to reach it.
 
+The levels get harder until level 100, a little at a time, and go on after that. New things arrive on the way:
+
+| | Beeline | Potluck | Overlap |
+|---|---|---|---|
+| 18 | hedges to fly around | a spare basket | totals at the ends of ribbons |
+| 26 to 28 | 8 by 8 boards | 5 by 5 boards | 7 by 7 boards |
+| 36 to 38 | bees torn between two flowers | gaps in the board | holes in the cloth |
+| 46 to 50 | a sixth flower | a sixth fruit | a fifth ribbon |
+| 54 to 58 | moths, which know the farthest flower | twin squares | pairs of buttons that share a patch |
+| 66 to 70 | | baskets with a mystery fruit | numbers that say "or more" |
+| 74 to 82 | 9 by 9 boards | 6 by 6 boards | 8 by 8 boards |
+
 | Command | What it does |
 |---|---|
 | `npm install` | Set up |
@@ -15,6 +27,7 @@ Every level is made on the phone from its number. A solver finishes each one ste
 | `npm test` | Tests of the rules, hints, lessons and saves |
 | `npm run e2e` | Play the built game in Chrome at two phone sizes |
 | `npm run build` | Type-check and build into `dist/` |
+| `npm run tune` | Choose the boards for levels 15 to 100 again, so that the climb is even |
 | `npm run icons` | Draw the home screen icons again |
 
 Every push to `main` is tested, built and put on GitHub Pages at https://cjmckee.github.io/doku/. Raise the version in `package.json` when the game changes: Settings shows it.
@@ -22,10 +35,15 @@ Every push to `main` is tested, built and put on GitHub Pages at https://cjmckee
 ## Where things are
 
 - `src/games/`: the rules, level makers and hints. No browser code.
+- `src/walkthrough.ts`: level 0 of each game, solved together step by step. New players start there.
 - `src/lessons.ts`: the short lessons, and when each one first appears.
 - `src/art.ts`: every drawing. `src/feel.ts`: sounds and vibration.
 - `src/ui/`: the screens. `Play.tsx` turns taps, swipes and drags into moves.
 - `src/save.ts`: progress, kept in the browser.
 - `src/offline/`: keeping the game on the phone. A new version takes over the next time the game opens.
 
-Changing how levels are made changes every level people have started. `tests/games.test.ts` fails when that happens.
+The `CLIMB` list at the top of each game says what every level is made of. `src/games/picks.ts` says which of a level's possible boards to use, and `npm run tune` writes it.
+
+Changing how levels are made changes every level people have started. `tests/games.test.ts` fails when that happens. `made` in `src/save.ts` is how old boards are let go when it's on purpose.
+
+To try any level without unlocking it, build with `VITE_OPEN=1 npm run build`.
