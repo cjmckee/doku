@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { GameId } from '../games/common.ts';
 import { IDS } from '../games/index.ts';
+import { listMusic, menuMusic } from '../music.ts';
 import { newer, update } from '../offline/update.ts';
 import { Home } from './Home.tsx';
 import { ICON } from '../art.ts';
@@ -19,7 +20,9 @@ export function App() {
   useEffect(() => { const f = () => set(location.hash.slice(1)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const [name, page] = at.split('-'), id = IDS.find(i => i === name);
   useEffect(() => { document.body.dataset.g = id ?? ''; document.querySelector('meta[name=theme-color]')?.setAttribute('content', TINT[id ?? '']); }, [id]);
-  return <><News />{!id ? <Home /> : page === 'levels' ? <Levels id={id} /> : <Play key={id} id={id} />}</>;
+  const list = page === 'levels';
+  useLayoutEffect(() => { if (!id) menuMusic(); else if (list) listMusic(); }, [id, list]);
+  return <><News />{!id ? <Home /> : list ? <Levels id={id} /> : <Play key={id} id={id} />}</>;
 }
 
 /** Says that a newer version is ready. It lies over the top bar, so that the board never moves under a finger. */

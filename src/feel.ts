@@ -9,13 +9,14 @@ const SOUNDS = {
 } satisfies Record<string, Note[]>;
 const BUZZ: Partial<Record<keyof typeof SOUNDS, number | number[]>> = { plant: 12, lift: 8, tick: 5, flip: 10, line: [10, 40, 14], wrong: [20, 50, 20], win: [14, 60, 14, 60, 30] };
 let ctx: AudioContext | undefined;
+/** The one place that sound comes from, for the music too. Browsers keep it asleep until a tap. */
+export function wake() { ctx ??= new AudioContext(); if (ctx.state !== 'running') ctx.resume().catch(() => {}); return ctx; }
 
 export function feel(name: keyof typeof SOUNDS) {
   if (save.buzz) try { navigator.vibrate?.(BUZZ[name] ?? 0); } catch { /* not on this phone */ }
   if (!save.sound) return;
   try {
-    ctx ??= new AudioContext(); if (ctx.state !== 'running') void ctx.resume();
-    const now = ctx.currentTime + .005;
+    const ctx = wake(), now = ctx.currentTime + .005;
     for (const [hz, at, long, loud = 1, shape = 'triangle'] of SOUNDS[name] as Note[]) {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = shape; o.frequency.value = hz;
       g.gain.setValueAtTime(0, now + at); g.gain.linearRampToValueAtTime(.13 * loud, now + at + .008); g.gain.exponentialRampToValueAtTime(.0001, now + at + long);

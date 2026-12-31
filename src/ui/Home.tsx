@@ -4,8 +4,10 @@ import * as art from '../art.ts';
 import type { GameId } from '../games/common.ts';
 import { IDS, NAME, PITCH } from '../games/index.ts';
 import { feel } from '../feel.ts';
+import { setMusic } from '../music.ts';
 import { check, install, installed, newer, update } from '../offline/update.ts';
 import { count, keep, reset, save } from '../save.ts';
+import { CREDIT, MENU, SONGS } from '../songs.ts';
 import { go } from './App.tsx';
 import { Art, Sheet } from './bits.tsx';
 
@@ -38,17 +40,19 @@ function Settings({ close }: { close: () => void }) {
   useEffect(() => { install.changed = again; return () => { install.changed = undefined; }; }, []);
   useEffect(() => newer.listen(again), []);
   const seek = async () => { setLook('busy'); const f = await check(); setLook(f); if (f === 'new') void update(); };
-  const toggle = (key: 'sound' | 'buzz') => { save[key] = !save[key]; keep(); feel('plant'); again(); };
+  const toggle = (key: 'sound' | 'music' | 'buzz') => { save[key] = !save[key]; keep(); if (key === 'music') setMusic(save.music); feel('plant'); again(); };
   const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   return <Sheet label="Settings" close={close}>
     <div class="head"><h2>Settings</h2><button class="round" aria-label="Close" onClick={close}><Art s={art.ICON.close} /></button></div>
     <button class="switch" role="switch" aria-checked={save.sound} onClick={() => toggle('sound')}>Sound<i /></button>
+    <button class="switch" role="switch" aria-checked={save.music} onClick={() => toggle('music')}>Music<i /></button>
     {'vibrate' in navigator && <button class="switch" role="switch" aria-checked={save.buzz} onClick={() => toggle('buzz')}>Vibration<i /></button>}
     {!installed() && (install.ask ? <button class="big" onClick={() => { void install.ask!.prompt(); install.ask = undefined; again(); }}>Add to home screen</button>
       : <p>{apple ? 'To keep Doku on your home screen, open it in Safari, tap Share, then Add to Home Screen.' : 'To keep Doku on your home screen, open your browser\'s menu and choose Install app or Add to home screen.'} It works without a connection.</p>)}
     {sure ? <div class="pair"><button class="quiet" onClick={() => ask(false)}>Keep it</button><button class="big danger" onClick={() => { reset(); close(); }}>Erase everything</button></div> : <button class="quiet" onClick={() => ask(true)}>Start all games over</button>}
     <button class="quiet" disabled={look === 'busy' || look === 'new'} onClick={seek}>{look === 'busy' ? 'Checking...' : look === 'new' ? 'Updating...' : newer.ready ? 'Update to the new version' : 'Check for updates'}</button>
     <p class="small" role="status" hidden={look !== 'latest' && look !== 'failed'}>{look === 'latest' ? 'You have the newest version.' : look === 'failed' ? "Couldn't check for updates. Try again in a few minutes, with a connection." : ''}</p>
+    <p class="small">Music: {[MENU, ...SONGS].map(s => s.title).join(', ')}. By {CREDIT.artist} (<a href={CREDIT.siteUrl} target="_blank" rel="noopener noreferrer">{CREDIT.site}</a>), licensed under <a href={CREDIT.licenseUrl} target="_blank" rel="noopener noreferrer">{CREDIT.license}</a>. {CREDIT.changes}</p>
     <p class="small">Progress is saved on this device. Version {pack.version}</p>
   </Sheet>;
 }

@@ -38,6 +38,7 @@ Every push to `main` is tested, built and put on GitHub Pages at https://cjmckee
 - `src/walkthrough.ts`: level 0 of each game, solved together step by step. New players start there.
 - `src/lessons.ts`: the short lessons, and when each one first appears.
 - `src/art.ts`: every drawing. `src/feel.ts`: sounds and vibration.
+- `src/songs.ts`: the background songs and their credit. The files are in `public/music/`. `src/music.ts` plays one for each level and another after a win, and the menu has a song of its own.
 - `src/ui/`: the screens. `Play.tsx` turns taps, swipes and drags into moves.
 - `src/save.ts`: progress, kept in the browser.
 - `src/offline/`: keeping the game on the phone. A new version is fetched in the background. It takes over the next time the game opens, or when the player presses Update on the banner or in Settings.

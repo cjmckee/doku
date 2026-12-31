@@ -1,5 +1,6 @@
 // The service worker: keeps the game on the phone, so it opens without a connection. The build fills in VERSION and FILES
 // (see vite.config.ts) and puts it beside the page as sw.js. The same approach as in music-shop.
+// Songs are left to the browser: it asks for them in pieces, and answering that wrongly breaks them even online.
 const OURS = 'doku-', CACHE = OURS + VERSION, PAGE = './';
 
 async function fill() {
