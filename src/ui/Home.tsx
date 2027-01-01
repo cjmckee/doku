@@ -57,7 +57,7 @@ function Settings({ close, changed }: { close: () => void; /** The progress is d
     {!installed() && (install.ask ? <button class="big" onClick={() => { void install.ask!.prompt(); install.ask = undefined; again(); }}>Add to home screen</button>
       : apple ? <button class="big" onClick={() => lay('add')}>Add to home screen</button>
       : <p>To keep Doku on your home screen, open your browser's menu and choose Install app or Add to home screen. It works without a connection.</p>)}
-    {installed() && apple && <button class="quiet" onClick={() => lay('bring')}>Bring progress from Safari</button>}
+    {installed() && apple && <button class="quiet" onClick={() => lay('bring')}>Paste progress from Safari</button>}
     {sure ? <div class="pair"><button class="quiet" onClick={() => ask(false)}>Keep it</button><button class="big danger" onClick={() => { reset(); close(); }}>Erase everything</button></div> : <button class="quiet" onClick={() => ask(true)}>Start all games over</button>}
     <button class="quiet" disabled={look === 'busy' || look === 'new'} onClick={seek}>{look === 'busy' ? 'Checking...' : look === 'new' ? 'Updating...' : newer.ready ? 'Update to the new version' : 'Check for updates'}</button>
     <p class="small" role="status" hidden={look !== 'latest' && look !== 'failed'}>{look === 'latest' ? 'You have the newest version.' : look === 'failed' ? "Couldn't check for updates. Try again in a few minutes, with a connection." : ''}</p>

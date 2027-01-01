@@ -20,12 +20,12 @@ test.describe('on an iPhone', () => {
   test('progress goes from Safari to the icon', async ({ page, browser }, info) => {
     await visit(page, { save: SAVE }); const box = await steps(page); await expect(box.locator('li')).toHaveCount(4); await expect(box).toContainText('three lines');
     await page.screenshot({ path: info.outputPath('steps.png'), animations: 'disabled' });
-    await box.getByRole('button', { name: 'Copy my progress' }).click(); await expect(box).toContainText('Copied');
+    await box.getByRole('button', { name: 'Copy' }).click(); await expect(box).toContainText('Copied');
     const code = await page.evaluate(() => navigator.clipboard.readText());
     await page.keyboard.press('Escape'); await expect(box).toBeHidden(); await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
     // the icon has storage of its own
     const own = await browser.newContext({ ...info.project.use, userAgent: SAFARI, permissions: ['clipboard-read', 'clipboard-write'] }), icon = await own.newPage(); await visit(icon, { icon: true });
-    const hello = icon.getByRole('dialog', { name: 'Bring your progress' }); await expect(hello).toContainText('Already playing in Safari?'); await icon.screenshot({ path: info.outputPath('icon.png'), animations: 'disabled' });
+    const hello = icon.getByRole('dialog', { name: 'Paste your progress' }); await expect(hello).toContainText('Already playing in Safari?'); await icon.screenshot({ path: info.outputPath('icon.png'), animations: 'disabled' });
     await icon.evaluate(() => navigator.clipboard.writeText('milk, eggs')); await hello.getByRole('button', { name: 'Paste my progress' }).click(); await expect(hello).toContainText("isn't progress");
     await icon.evaluate(c => navigator.clipboard.writeText(c), code); await hello.getByRole('button', { name: 'Paste my progress' }).click(); await expect(hello).toBeHidden();
     await expect(icon.locator('a.wv')).toContainText('2 solved'); expect(await saved(icon)).toMatchObject({ music: false, games: { wv: { at: 3, done: [2, 1] } } });
@@ -36,8 +36,8 @@ test.describe('on an iPhone', () => {
     await visit(page, { icon: true }); await page.getByRole('button', { name: 'Start new' }).click(); await page.reload(); await expect(page.locator('a.wv')).toBeVisible(); await expect(page.getByRole('dialog')).toBeHidden();
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('doku-save')!); s.games.bee = { at: 2, done: [2], open: {}, intro: true }; localStorage.setItem('doku-save', JSON.stringify(s)); }); await page.reload();
     await page.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); });
-    await page.getByRole('button', { name: 'Settings' }).click(); await page.getByRole('button', { name: 'Bring progress from Safari' }).click();
-    await page.getByRole('button', { name: 'Paste my progress' }).click(); await page.getByLabel('Paste your progress here').fill('DOKU.' + btoa(SAVE)); await expect(page.getByRole('dialog', { name: 'Bring your progress' })).toBeHidden();
+    await page.getByRole('button', { name: 'Settings' }).click(); await page.getByRole('button', { name: 'Paste progress from Safari' }).click();
+    await page.getByRole('button', { name: 'Paste my progress' }).click(); await page.getByLabel('Paste your progress here').fill('DOKU.' + btoa(SAVE)); await expect(page.getByRole('dialog', { name: 'Paste your progress' })).toBeHidden();
     await expect(page.locator('a.wv')).toContainText('2 solved'); await expect(page.locator('a.bee')).toContainText('1 solved');
   });
 });
