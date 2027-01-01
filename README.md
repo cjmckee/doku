@@ -41,7 +41,7 @@ Every push to `main` is tested, built and put on GitHub Pages at https://cjmckee
 - `src/songs.ts`: the background songs and their credit. The files are in `public/music/`. `src/music.ts` plays one for each level and another after a win, and the menu has a song of its own.
 - `src/ui/`: the screens. `Play.tsx` turns taps, swipes and drags into moves.
 - `src/save.ts`: progress, kept in the browser.
-- `src/offline/`: keeping the game on the phone. A new version is fetched in the background. It takes over the next time the game opens, or when the player presses Update on the banner or in Settings.
+- `src/offline/`: keeping the game on the phone. A new version is fetched in the background. It takes over the next time the game opens, or when the player presses Update on the banner or in Settings. `songs.ts` keeps the songs there too, in a cache that updates leave alone, unless the phone saves data or the player turns off "Keep music offline".
 
 The `CLIMB` list at the top of each game says what every level is made of. `src/games/picks.ts` says which of a level's possible boards to use, and `npm run tune` writes it.
 
