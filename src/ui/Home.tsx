@@ -5,6 +5,7 @@ import type { GameId } from '../games/common.ts';
 import { IDS, NAME, PITCH } from '../games/index.ts';
 import { feel } from '../feel.ts';
 import { setMusic } from '../music.ts';
+import { getSongs, offline } from '../offline/songs.ts';
 import { check, install, installed, newer, update } from '../offline/update.ts';
 import { count, keep, reset, save } from '../save.ts';
 import { CREDIT, MENU, SONGS } from '../songs.ts';
@@ -39,13 +40,18 @@ function Settings({ close }: { close: () => void }) {
   const [look, setLook] = useState<'' | 'busy' | 'new' | 'latest' | 'failed'>('');
   useEffect(() => { install.changed = again; return () => { install.changed = undefined; }; }, []);
   useEffect(() => newer.listen(again), []);
+  useEffect(() => offline.listen(again), []);
   const seek = async () => { setLook('busy'); const f = await check(); setLook(f); if (f === 'new') void update(); };
-  const toggle = (key: 'sound' | 'music' | 'buzz') => { save[key] = !save[key]; keep(); if (key === 'music') setMusic(save.music); feel('plant'); again(); };
+  const toggle = (key: 'sound' | 'music' | 'buzz') => { save[key] = !save[key]; keep(); if (key === 'music') { setMusic(save.music); getSongs(); } feel('plant'); again(); };
   const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   return <Sheet label="Settings" close={close}>
     <div class="head"><h2>Settings</h2><button class="round" aria-label="Close" onClick={close}><Art s={art.ICON.close} /></button></div>
     <button class="switch" role="switch" aria-checked={save.sound} onClick={() => toggle('sound')}>Sound<i /></button>
     <button class="switch" role="switch" aria-checked={save.music} onClick={() => toggle('music')}>Music<i /></button>
+    {save.music && offline.able && <div class="keepsongs">
+      <button class="switch" role="switch" aria-checked={offline.on} aria-describedby="songs-here" onClick={() => { offline.set(!offline.on); feel('plant'); again(); }}>Keep music offline<i /></button>
+      <p class="small" id="songs-here" role="status">{offline.says}</p>
+    </div>}
     {'vibrate' in navigator && <button class="switch" role="switch" aria-checked={save.buzz} onClick={() => toggle('buzz')}>Vibration<i /></button>}
     {!installed() && (install.ask ? <button class="big" onClick={() => { void install.ask!.prompt(); install.ask = undefined; again(); }}>Add to home screen</button>
       : <p>{apple ? 'To keep Doku on your home screen, open it in Safari, tap Share, then Add to Home Screen.' : 'To keep Doku on your home screen, open your browser\'s menu and choose Install app or Add to home screen.'} It works without a connection.</p>)}

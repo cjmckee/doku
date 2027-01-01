@@ -9,7 +9,7 @@ export interface Progress {
   /** Boards that were started, by level. */ open: Record<number, Unfinished>;
 }
 /** made: 2 since version 0.3, when the levels from 15 on were made again. */
-export interface Save { v: 1; made: number; seen: string[]; sound: boolean; music: boolean; buzz: boolean; games: Record<GameId, Progress> }
+export interface Save { v: 1; made: number; seen: string[]; sound: boolean; music: boolean; buzz: boolean; /** Keep the songs on the phone. Missing until someone chooses, see src/offline/songs.ts. */ offline?: boolean; games: Record<GameId, Progress> }
 
 const KEY = 'doku-save';
 const progress = (): Progress => ({ at: 0, done: [], open: {} });
@@ -20,7 +20,7 @@ export function read(text: string | null): Save {
   const s = fresh(); let o: any; try { o = JSON.parse(text ?? ''); } catch { return s; }
   if (!o || typeof o !== 'object') return s;
   if (Array.isArray(o.seen)) s.seen = o.seen.filter((x: unknown) => typeof x === 'string');
-  s.sound = o.sound !== false; s.music = o.music !== false; s.buzz = o.buzz !== false;
+  s.sound = o.sound !== false; s.music = o.music !== false; s.buzz = o.buzz !== false; if (typeof o.offline === 'boolean') s.offline = o.offline;
   for (const id of ['bee', 'pot', 'wv'] as GameId[]) {
     const g = o.games?.[id], to = s.games[id]; if (!g) continue;
     if (Array.isArray(g.done)) to.done = Array.from(g.done as unknown[], x => x === 1 || x === 2 ? x : 0);
@@ -44,4 +44,4 @@ export function finish(g: Progress, level: number, clean: boolean) {
 export let save: Save = fresh();
 export function load() { try { save = read(localStorage.getItem(KEY)); } catch { /* private windows may refuse */ } }
 export function keep() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* the game works, it just won't be remembered */ } }
-export function reset() { save = { ...fresh(), sound: save.sound, music: save.music, buzz: save.buzz }; keep(); }
+export function reset() { save = { ...fresh(), sound: save.sound, music: save.music, buzz: save.buzz, offline: save.offline }; keep(); }

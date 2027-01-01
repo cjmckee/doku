@@ -1,4 +1,5 @@
 import { wake } from './feel.ts';
+import { distrust, reachable, source } from './offline/songs.ts';
 import { MENU, SONGS } from './songs.ts';
 
 // Background music: the main menu has its own song, and each level has one, which repeats until the level changes. They fade into each other.
@@ -22,8 +23,8 @@ export function shuffled(count: number, last = -1, random = Math.random): number
 /** The songs of the levels, and after them the one of the menu. A song is a place in this list, and -1 is none. */
 const ALL = [...SONGS, MENU], HOME = SONGS.length;
 
-/** An audio element with its fade. song: -1 while it holds none. free: the browser has let it play. leaving: the timer that stops it after fading out. */
-interface Deck { el: HTMLAudioElement; gain: GainNode; song: number; free: boolean; leaving: number; fadeIn: number; from: number; to: number; at: number; length: number }
+/** An audio element with its fade. song: -1 while it holds none. kept: it comes from the phone. free: the browser has let it play. leaving: the timer that stops it after fading out. */
+interface Deck { el: HTMLAudioElement; gain: GainNode; song: number; kept: boolean; free: boolean; leaving: number; fadeIn: number; from: number; to: number; at: number; length: number }
 
 let audio: AudioContext, out: GainNode, decks: Deck[] = [], on = true, broken = false;
 /** cur: the deck being heard. now: the song that should be playing. due: it has not started yet. */
@@ -42,14 +43,19 @@ function fade(d: Deck, to: number, seconds: number) {
 function halt(d: Deck) { clearTimeout(d.leaving); d.leaving = 0; d.el.pause(); d.from = d.to = 0; fade(d, 0, 0); }
 function leave(d: Deck, seconds: number) { if (d.el.paused) return halt(d); fade(d, 0, seconds); clearTimeout(d.leaving); d.leaving = window.setTimeout(() => halt(d), seconds * 1000); }
 /** A deck that still holds the song goes on where it was. */
-function load(d: Deck, song: number) { if (d.song === song) return; halt(d); d.song = song; d.el.loop = true; d.el.src = `${import.meta.env.BASE_URL}music/${ALL[song].file}`; }
+function load(d: Deck, song: number) {
+  if (d.song === song) return; halt(d); d.song = song; d.el.loop = true; const { url, kept } = source(ALL[song].file); d.kept = kept;
+  // some browsers only tell the worker which piece they want with this on
+  if (kept && !d.el.crossOrigin) d.el.crossOrigin = 'anonymous';
+  d.el.src = url;
+}
 /** Fades in once it is really playing. A browser that refuses gets asked again at the next tap, and a bad file has its own event. */
 function play(d: Deck) { clearTimeout(d.leaving); d.leaving = 0; d.el.play().then(() => { d.free = true; }, () => {}); if (!d.el.paused && d.el.readyState > 2) fade(d, 1, d.fadeIn); }
 
 /** The song of the next level, or -1 when none of them will load. */
 function upcoming(): number {
-  if (SONGS.every((_, i) => failed.has(i))) return -1;
-  for (;;) { if (!queue.length) queue = shuffled(SONGS.length, mine); if (!failed.has(queue[0])) return queue[0]; queue.shift(); }
+  const no = (i: number) => failed.has(i) || !reachable(SONGS[i].file); if (SONGS.every((_, i) => no(i))) return -1;
+  for (;;) { if (!queue.length) queue = shuffled(SONGS.length, mine); if (!no(queue[0])) return queue[0]; queue.shift(); }
 }
 function choose() { mine = upcoming(); queue.shift(); }
 
@@ -65,10 +71,15 @@ function ensure() {
 }
 
 function newDeck(): Deck {
-  const el = new Audio(), gain = audio.createGain(), d: Deck = { el, gain, song: -1, free: false, leaving: 0, fadeIn: 0, from: 0, to: 0, at: 0, length: 1 };
+  const el = new Audio(), gain = audio.createGain(), d: Deck = { el, gain, song: -1, kept: false, free: false, leaving: 0, fadeIn: 0, from: 0, to: 0, at: 0, length: 1 };
   el.preload = 'auto'; gain.gain.value = 0; audio.createMediaElementSource(el).connect(gain).connect(out);
   el.addEventListener('playing', () => { if (d !== decks[cur] || d.song < 0 || d.leaving) return; if (!active()) return el.pause(); if (d.to !== 1) fade(d, 1, d.fadeIn); });
-  el.addEventListener('error', () => { if (d.song < 0) return; failed.add(d.song); d.song = -1; halt(d); if (d !== decks[cur] || due) return; if (now === HOME) turnTo(-1); else { choose(); turnTo(mine); } });
+  el.addEventListener('error', () => {
+    if (d.song < 0) return;
+    // the copy on the phone is gone or won't play, so try the internet
+    if (d.kept) { const { song } = d; distrust(ALL[song].file); d.song = -1; load(d, song); if (d === decks[cur] && !due && active() && now === song) { d.fadeIn = QUICK; play(d); } return; }
+    failed.add(d.song); d.song = -1; halt(d); if (d !== decks[cur] || due) return; if (now === HOME) turnTo(-1); else { choose(); turnTo(mine); }
+  });
   return d;
 }
 
