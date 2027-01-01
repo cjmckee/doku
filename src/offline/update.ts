@@ -73,4 +73,6 @@ export async function open(start: () => void) {
 interface InstallEvent extends Event { prompt(): Promise<unknown> }
 export const install: { ask?: InstallEvent; changed?: () => void } = {};
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); install.ask = e as InstallEvent; install.changed?.(); });
+/** iPhones and iPads have no such question, in any browser, so the player adds the icon by hand. */
+export const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 export const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;

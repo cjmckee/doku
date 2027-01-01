@@ -4,7 +4,7 @@ import { RULES } from '../src/games/index.ts';
 import * as pot from '../src/games/pot.ts';
 import * as wv from '../src/games/wv.ts';
 import { LESSONS } from '../src/lessons.ts';
-import { finish, fresh, read, unlocked } from '../src/save.ts';
+import { finish, fresh, fromCode, merge, read, toCode, unlocked } from '../src/save.ts';
 
 const last = (id: string) => { const t = LESSONS.find(x => x.id === id)!; return { t, b: t.frames.at(-1)!.b }; };
 test('lessons show boards that follow the rules, and end on a happy one', () => {
@@ -27,6 +27,17 @@ test('the lesson about numberless bees shows an unhappy bee first', () => {
 test('saves: progress moves on, and never goes backward', () => {
   const s = fresh(), g = s.games.bee; finish(g, 1, true); finish(g, 1, false); expect(g).toMatchObject({ at: 2, done: [2] }); finish(g, 2, false); expect(unlocked(g)).toBe(3);
   expect(read(JSON.stringify(s))).toEqual(s);
+});
+test('saves: progress can be carried as text, and a broken text is refused', () => {
+  const s = fresh(); finish(s.games.bee, 0, true); finish(s.games.bee, 1, true); s.games.pot.open[1] = { b: [1, -1], h: true }; s.games.pot.at = 1; const code = toCode(s);
+  expect(fromCode(code)).toEqual(s); expect(fromCode(` ${code.slice(0, 40)}\n${code.slice(40)} `)).toEqual(s);
+  for (const bad of ['', 'hello', 'DOKU.', 'DOKU.e30=', code.slice(0, -20), code.slice(5)]) expect(fromCode(bad), bad).toBeUndefined();
+});
+test('saves: bringing progress along never loses any', () => {
+  const a = fresh(), b = fresh(); a.music = false; a.seen = ['x']; b.seen = ['x', 'y'];
+  for (const l of [0, 1, 2, 3]) finish(a.games.bee, l, l === 2); for (const l of [0, 1]) finish(b.games.bee, l, true); finish(b.games.wv, 0, true); a.games.bee.open[4] = { b: [1] }; b.games.bee.open[4] = { b: [2] }; b.games.bee.open[2] = { b: [3] };
+  const s = merge(a, b); expect(s.games.bee).toEqual({ at: 4, done: [2, 2, 1], intro: true, open: { 2: { b: [3] }, 4: { b: [1] } } }); expect(s.games.wv).toEqual(b.games.wv); expect(s.games.pot).toEqual(fresh().games.pot);
+  expect(s).toMatchObject({ music: false, seen: ['x', 'y'] }); expect(merge(b, a).games.bee.done).toEqual([2, 2, 1]); expect(merge(b, a).games.bee.at).toBe(4);
 });
 test('saves: broken ones are repaired', () => {
   for (const bad of [null, '', '{', '3', '[]', '{"games":{"bee":{"at":"x","done":[7,null],"open":{"1":{"b":"no"}}}}}']) expect(() => read(bad)).not.toThrow();
