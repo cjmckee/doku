@@ -13,7 +13,7 @@ export function Sheet({ label, close, children, class: c }: { label: string; clo
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') close?.();
     if (e.key !== 'Tab') return;
-    const all = [...at.current!.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]),a')], first = all[0], last = all.at(-1);
+    const all = [...at.current!.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]),a,textarea')], first = all[0], last = all.at(-1);
     if (e.shiftKey && (document.activeElement === first || document.activeElement === at.current)) { e.preventDefault(); last?.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
   };

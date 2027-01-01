@@ -41,7 +41,29 @@ export function finish(g: Progress, level: number, clean: boolean) {
   g.done[level - 1] = Math.max(g.done[level - 1], clean ? 2 : 1); delete g.open[level]; g.at = level + 1;
 }
 
+/** Progress as text, to carry it from one browser to another. An iPhone's home screen icon keeps its own save, apart from Safari's. */
+export const toCode = (s: Save) => 'DOKU.' + btoa(JSON.stringify(s));
+/** The save in a code, or nothing when it isn't one or a part is missing. */
+export function fromCode(text: string): Save | undefined {
+  try { const t = atob(/DOKU\.([\w+/=]+)/.exec(text.replace(/\s/g, ''))![1]); return JSON.parse(t).games ? read(t) : undefined; } catch { return undefined; }
+}
+/** Both together, so that bringing progress along never loses any. Settings are the first one's. */
+export function merge(a: Save, b: Save): Save {
+  const s: Save = { ...a, seen: [...new Set([...a.seen, ...b.seen])], games: { ...a.games } };
+  for (const id of Object.keys(a.games) as GameId[]) {
+    const x = a.games[id], y = b.games[id], far = y.done.length > x.done.length || y.at > x.at ? y : x;
+    s.games[id] = { at: far.at, done: Array.from({ length: Math.max(x.done.length, y.done.length) }, (_, i) => Math.max(x.done[i] ?? 0, y.done[i] ?? 0)), open: { ...y.open, ...x.open }, ...((x.intro || y.intro) && { intro: true }) };
+  }
+  return s;
+}
+
 export let save: Save = fresh();
-export function load() { try { save = read(localStorage.getItem(KEY)); } catch { /* private windows may refuse */ } }
+/** Nothing was saved here before this visit. */
+export let first = false;
+export function load() { try { const t = localStorage.getItem(KEY); first = !t; save = read(t); } catch { /* private windows may refuse */ } }
 export function keep() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* the game works, it just won't be remembered */ } }
+/** Adds progress from another browser. */
+export function bring(from: Save) { save = first ? merge(from, save) : merge(save, from); first = false; keep(); }
+/** Someone starts here without bringing anything. */
+export function settle() { first = false; keep(); }
 export function reset() { save = { ...fresh(), sound: save.sound, music: save.music, buzz: save.buzz, offline: save.offline }; keep(); }
